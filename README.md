@@ -123,7 +123,7 @@ singularity exec --writable img/ chmod 777 /configs
 singularity exec --writable img/ chmod 777 /configs/crystal-c.params
 singularity exec --writable img/ chmod 777 /configs/fragger_open_search.params
 singularity exec --writable img/ chmod 777 /configs/shepherd.config
-singularity build fragpipe.sif img
+singularity build eTEL.sif img
 ```
 
 ### Run ```eTEL``` singularity
