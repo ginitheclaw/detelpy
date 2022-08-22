@@ -1,0 +1,21 @@
+#!/bin/bash
+set -e
+
+echo "$@"
+
+if [ "$1" = 'open_search' ]; then
+  echo '## open_search ##'
+  /app/$@
+elif [ "$1" = 'detect_substitutions' ]; then
+	echo '## detect_substitutions ##'
+	/app/$@
+elif [ "$1" = 'create_dataset_report' ]; then
+	echo '## create_dataset_report ##'
+	/app/$@
+elif [ "$1" = 'create_report' ]; then
+	echo '## create_report ##'
+	/app/$@
+else
+  $@
+fi
+

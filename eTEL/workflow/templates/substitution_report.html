@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Dark Proteome Substitution Report - {{raw_folder}}</title>
+  <style>
+      .error {
+          color: red;
+      }
+  </style>
+  <script type="text/javascript" src="https://cdn.jsdelivr.net/npm//vega@5"></script>
+  <script type="text/javascript" src="https://cdn.jsdelivr.net/npm//vega-lite@4.17.0"></script>
+  <script type="text/javascript" src="https://cdn.jsdelivr.net/npm//vega-embed@6"></script>
+</head>
+<body>
+
+{# Raw folder #}
+
+<h1>{{raw_folder}}</h1>
+
+
+{# DataSet #}
+
+<h1>Scan Number (Peptide Sequence)</h1>
+<ul id="navigation">
+  {% for item in peptides %}
+  <li><a href="#{{item.outputFile}}">{{item.rawfile_name}}.raw/#{{item.scanNo}} ({{item.peptide}})</a></li>
+  {% endfor %}
+</ul>
+
+
+{% for item in peptides %}
+
+<h2 id="{{item.outputFile}}">{{item.rawfile_name}}.raw/#{{item.scanNo}} ({{item.peptide}})</h2>
+<div id="vis_{{item.outputFile}}"></div>
+
+<script>
+  (function(vegaEmbed) {
+    var spec = {{item.jsonSpec}};
+    var embedOpt = {"mode": "vega-lite"};
+
+    function showError(el, error){
+      el.innerHTML = ('<div class="error" style="color:red;">'
+        + '<p>JavaScript Error: ' + error.message + '</p>'
+        + "<p>This usually means there's a typo in your chart specification. "
+        + "See the javascript console for the full traceback.</p>"
+        + '</div>');
+      throw error;
+    }
+    const el = document.getElementById('vis_{{item.outputFile}}');
+    vegaEmbed("#vis_{{item.outputFile}}", spec, embedOpt)
+      .catch(error => showError(el, error));
+  })(vegaEmbed);
+</script>
+
+{% endfor %}
+
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Dark Proteome Report</title>
+</head>
+<body>
+
+{# Global Statistics placeholder #}
+
+<h1>Global Statistics</h1>
+<img src="images/global/global-1.png"/>
+<img src="images/global/global-2.png"/>
+<img src="images/global/global-3.png"/>
+<img src="images/global/global-4.png"/>
+<img src="images/global/global-5.png"/>
+
+
+{# DataSet #}
+
+<h1>Datasets</h1>
+<ul id="navigation">
+    {% for item in pxds %}
+    <li><a href="#{{item.name}}">{{item.name}}</a>, <a href="{{item.name}}.html">Substitution plots</a></li>
+    {% endfor %}
+</ul>
+
+
+{% for item in pxds %}
+<h2 id="{{item.name}}">{{item.name}} (<a href="{{item.name}}.html">Substitution plots</a>)</h2>
+<img src="images/{{item.name}}/1.png"/>
+<img src="images/{{item.name}}/2.png"/>
+<img src="images/{{item.name}}/3.png"/>
+{% endfor %}
+
+</body>
+</html>

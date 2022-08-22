@@ -1,0 +1,14 @@
+numpy
+pandas
+pathlib
+biopython
+numba
+scipy
+seaborn
+matplotlib
+Jinja2
+pathlib
+ms_deisotope
+brain-isotopic-distribution
+pebble
+spectrum_utils[iplot]

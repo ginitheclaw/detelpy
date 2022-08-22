@@ -1,0 +1,76 @@
+#!/bin/bash
+set -e
+
+export LC_ALL=C; unset LANGUAGE
+LANG=en_US.UTF-8
+
+umask 0002
+
+export PATH=/bin:$PATH
+
+usage() { echo "Usage: $0 [-n] [-d <database_name>] [-s <search_result_dir>] [-r <rawfile_folder>] [-o <output_folder>]" 1>&2; exit 1; }
+
+dry=false
+
+while getopts "nd:s:r:o:" flags
+do
+    case "${flags}" in
+        n) dry=true;;
+        d) database_name=${OPTARG};;
+        s) search_res_dir=${OPTARG};;
+        r) rawfile_folder=${OPTARG};;
+      	o) output_folder=${OPTARG};;
+	    *)
+	      usage
+	      ;;
+    esac
+done
+
+shift $((OPTIND-1))
+
+if [ -z "${database_name}" ] || [ -z "${search_res_dir}" ] || [ -z "${rawfile_folder}" ] || [ -z "${output_folder}" ]; then
+    usage
+fi
+
+# create the output folder (only if not existing (-p)) for the substitution search
+BASEDIR=($(dirname ${rawfile_folder} ))
+mkdir -p ${BASEDIR}/${output_folder}
+OUTPUTFOLDER="${BASEDIR}/${output_folder}/"
+
+PSM_FILE=${rawfile_folder}${search_res_dir}/psm.tsv
+
+if [[ -f "$PSM_FILE" ]]; then
+    # create folder for crystalC filtered pepXML files and copy files into new folder
+    mkdir -p ${rawfile_folder}${search_res_dir}/pepXML
+    cp ${rawfile_folder}${search_res_dir}/*_c.pepXML ${rawfile_folder}/${search_res_dir}/pepXML/
+
+    # create folder for quantification files and copy files into new folder
+    #mkdir -p ${rawfile_folder}${search_res_dir}/quant
+    #cp ${rawfile_folder}${search_res_dir}/*_quant.csv ${rawfile_folder}/${search_res_dir}/quant/
+
+    # create folder for tsv unfiltered search results and copy files into new folder
+    mkdir -p ${rawfile_folder}${search_res_dir}/tsv
+    raw_folder=${rawfile_folder}
+    raw_files=($( find ${raw_folder} -name '*.raw' ))
+    for raw_file in "${raw_files[@]}"
+    do
+        # copy the tsv files into new folder
+        file_name=($( basename ${raw_file} .raw ))
+        cp ${rawfile_folder}${search_res_dir}/${file_name}.tsv ${rawfile_folder}${search_res_dir}/tsv/${file_name}.tsv
+    done
+
+    PREFIX=($(basename ${rawfile_folder} ))
+    PEPFOLDER="${rawfile_folder}${search_res_dir}/pepXML"
+    TSVFOLDER="${rawfile_folder}${search_res_dir}/tsv"
+    #QUANTFOLDER="${rawfile_folder}${search_res_dir}/quant"
+    #python3.7 /workflow/processFP.py -f ${database_name} -pep ${PEPFOLDER} -tsv ${TSVFOLDER} -quant ${QUANTFOLDER} -o ${OUTPUTFOLDER} -p ${PREFIX}
+    python3.7 /workflow/processFP.py -f ${database_name} -pep ${PEPFOLDER} -tsv ${TSVFOLDER} -o ${OUTPUTFOLDER} -p ${PREFIX}
+
+    mkdir -p ${OUTPUTFOLDER}/report
+    python3.7 /workflow/dataset_report.py -b ${BASEDIR} -f ${PREFIX} -s ${search_res_dir} -o ${OUTPUTFOLDER}
+    # Append raw_file_folder in report_items.txt
+    echo ${PREFIX} >> ${OUTPUTFOLDER}/report/report_items.txt
+else
+    echo "$PSM_FILE does not exist. Skipping substitution detection."
+fi
+
