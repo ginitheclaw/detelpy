@@ -1,16 +1,14 @@
 - [detecting Translation Error Landscape: deTEL](#detecting-translation-error-landscape-detel)
 - [empirical Translation Error Landscape: eTEL](#empirical-translation-error-landscape-etel)
   - [Requirements](#requirements)
-  - [Manage docker](#manage-docker)
-  - [Pull the docker image](#pull-the-docker-image)
+  - [Build ```eTEL```  docker container](#build-etel--docker-container)
+  - [Build ```eTEL``` singularity file](#build-etel-singularity-file)
   - [Run ```eTEL``` docker](#run-etel-docker)
-    - [Perform open search with open_search](#perform-open-search-with-open_search)
+    - [open_search](#open_search)
     - [detect_substitutions](#detect_substitutions)
     - [create_dataset_report](#create_dataset_report)
     - [create_report](#create_report)
-  - [Make ```eTEL``` singularity file](#make-etel-singularity-file)
   - [Run ```eTEL``` singularity](#run-etel-singularity)
-  - [The topics might be helpful](#the-topics-might-be-helpful)
     - [Changing Singularity default directories](#changing-singularity-default-directories)
 - [multinomial Translation Error Landscape: mTEL](#multinomial-translation-error-landscape-mtel)
   - [Command line options](#command-line-options)
@@ -30,124 +28,120 @@ The second step is to extract translation errors using custom pythons scripts pa
 The output of eTEL can directly be used to fit the mTEL model [(see: multinomial Translation Error Landscape: mTEL)](#multinomial-translation-error-landscape-mtel).
 
 ## Requirements
+eTEL requires fragpipe, philosopher, and MSFragger. 
+- Download and copy fragpipe into the eTEL folder
+within the fragpipe folder, philosopher and MSFragger are expected to be placed into the fragpipe/tools folder:
+- Download and copy philosopher into fragpipe/tools folder
+- Download and copy MSFragger into fragpipe/tools folder
 
-In eTEL folder,
-- Copy fragpipe binary folder
-- Copy configs folder
-- Copy ../atplab_workflow folder
+## Build ```eTEL```  docker container
 
-## Manage docker
+You can use a [build script](eTEL/build_docker.sh) for building the docker container.
+You can push the completed container to your own docker hup repository if desired.
+The repoitory can be set by modifying the [build script](eTEL/build_docker.sh).
+The build script uses and ```env``` file in order to check all the dependencies. All the dependencies have to be defined before building a container.
 
-1. Build docker image
 ```bash
-docker build -t eTEL . --no-cache
-```
-2. Tag the image in order to push to docker repo
-```bash
-docker tag eTEL:latest {docker_repo}/eTEL:latest
-```
-3. Push
-```bash
-docker push {docker_repo}/eTEL
+eTEL $ chmod u+x build_docker.sh
+eTEL $ ./build_docker.sh
 ```
 
-## Pull the docker image
+This script then generates a docker container in the '''eTEL''' folder and optionally pushes the container to the specified repository. 
+
+
+## Build ```eTEL``` singularity file
+
+Many computer clusters do not support docker containers, but instead use singularity. You can create a singularity file from the ```eTEL``` docker container.
+> Singularity does not use ```root``` for running the process. Changing permission is necessary.
+We provide a [build script](eTEL/build_singularity.sh) to create a singularity file. The build script uses the same ```env``` file for checking all the dependencies.
+The [build script](eTEL/build_singularity.sh) generates a docker archive file ```etel.tar``` which is then used for generating the singularity file. This script generates ```eTEL.sif```.
 
 ```bash
-docker pull {docker_repo}/eTEL
+eTEL $ chmod u+x build_singularity.sh
+eTEL $ ./build_singularity.sh
 ```
 
 ## Run ```eTEL``` docker
+Docker containers require you to `mount` input and output folders into the docker container in order to interact with local data. 
+In order to specify a folder to be mounted e.g. the output folder we want to write any results to, we use the `-v` option.
 
-### Perform open search with open_search
+```bash
+$ docker run --rm -v output_on_machine:/output
+```
 
-* -d: Fasta file located in {folder_name}/input folder
+```eTEL``` expects to find an `\input` and a `\output` folder
+
+```eTEL``` performes nultiple operations.
+- [open_search](#open_search) (Required) Detecting mass-shifts in mass-spectrometry data which are either assosicated with post translational modificaitons or amino acid substitutions.
+- [detect_substitutions](#detect_substitutions) (Required) Remove mass-shifts assosicated with post translational modificaitons and retain mass-shifts that can only be explained by amino acid substitutions.
+- [create_dataset_report](#create_dataset_report) (Optional) create data-set specific report of detected amino acid substitutions.
+- [create_report](#create_report) (Optional) Summarize multiple reports created by [create_dataset_report](#create_dataset_report) into a global report.
+
+### open_search
+
+* -d: Fasta file of translated CDS located in /input (sub)folder
 * -c: The number of threads
-* -r: Input folder containing multiple raw files. It can be replaced with the folder with ```SLURM_ARRAY_TASK_ID```.
+* -r: Input folder containing multiple raw files.
 * -p: The output prefix.
 
 ```bash
-docker run --rm -v output:/output -v {folder_name}/input:/input {docker_repo}/eTEL fopen_search -d /input/s228c_orf_aa_decoys.fasta -c 4 -r /input/yeast/PXD000161/ -p open_search
+$ docker run --rm -v local_output:/output -v local_input:/input etel open_search -d /input/fasta/species_cds_aa_decoys.fasta -r /input/data/PXD000161/ -p open_search
 ```
 
 The memory size and the number of cores can be changed according to the system:
 * --memory=32g:   32GB memory
 * --cpus=10:      10 cores
 ```bash
-docker run --rm --memory=32g --cpus=10 -v output:/output -v {folder_name}/input:/input {docker_repo}/eTEL open_search -d /input/s228c_orf_aa_decoys.fasta -c 10 -r /input/yeast/PXD000161/ -p open_search
+$ docker run --rm --memory=32g --cpus=10 -v local_output:/output -v local_input:/input etel open_search -d /input/fasta/species_cds_aa_decoys.fasta -c 10 -r /input/data/PXD000161/ -p open_search
 ```
 
 ### detect_substitutions
 
-* -d: Fasta file located in {folder_name}/input folder
+* -d: Fasta file of codon sequences located in /input folder.
 * -s: Result folder post-fix. e.g. open_search
-* -r: Input folder containing multiple raw files. It can be replaced with the folder with ```SLURM_ARRAY_TASK_ID```.
+* -r: Input folder containing multiple raw files.
 * -o: Output folder name. e.g. results
 
 ```bash
-docker run --rm -v output:/output -v {folder_name}/input:/input eTEL detect_substitutions -d /input/s228c_orf_cds.fasta -s open_search -r /input/yeast/PXD018591/ -o results
+$ docker run --rm -v local_output:/output -v local_input:/input etel detect_substitutions -d /input/fasta/species_cds.fasta -s open_search -r /input/data/PXD000161/ -o results
 ```
 
 ### create_dataset_report
 
-* -s: Result folder post-fix. e.g. open_search_ionquant
-* -r: Input folder containing multiple raw files. It can be replaced with the folder with ```SLURM_ARRAY_TASK_ID```.
-* -o: Output folder name. e.g. results_ionquant2
+* -s: Result folder post-fix. e.g. open_search
+* -r: Input folder containing multiple raw files
+* -o: Output folder name. e.g. results
 
 ```bash
-docker run --rm -v output:/output -v {folder_name}/input:/input eTEL create_dataset_report -s open_search_ionquant -r /input/yeast/PXD018591/ -o results
+$ docker run --rm -v local_output:/output -v local_input:/input etel create_dataset_report -s open_search -r /input/data/PXD000161/ -o results
 ```
 
 ### create_report
-* -d: Fasta file located in {folder_name}/input folder
-* -s: Output folder of the substitution tasks. e.g. results_ionquant
+* -d: Fasta file of codon sequences located in /input folder
+* -s: Output folder of the substitution tasks. e.g. results
 
 ```bash
-docker run --rm -v output:/output -v {folder_name}/input:/input eTEL create_report -d /input/s228c_orf_cds.fasta -s yeast_results_ionquant
-```
-
-
-## Make ```eTEL``` singularity file
-
-Singularity does not use ```root``` for running the process. Changing permission is necessary.
-```eTEL.sif``` can be made as following way:
-```bash
-singularity build --sandbox img/ docker://{docker_repo}/eTEL:latest
-singularity exec --writable img/ chmod 777 /app
-singularity exec --writable img/ chmod 777 /app/run
-singularity exec --writable img/ chmod 777 /app/fragger_open_search
-singularity exec --writable img/ chmod 777 /app/detect_substitutions
-singularity exec --writable img/ chmod 777 /app/create_dataset_report
-singularity exec --writable img/ chmod 777 /app/create_report
-singularity exec --writable img/ chmod 777 /configs
-singularity exec --writable img/ chmod 777 /configs/crystal-c.params
-singularity exec --writable img/ chmod 777 /configs/fragger_open_search.params
-singularity exec --writable img/ chmod 777 /configs/shepherd.config
-singularity build eTEL.sif img
+$ docker run --rm -v local_output:/output -v local_input:/input etel create_report -d /input/fasta/species_cds.fasta -s results
 ```
 
 ## Run ```eTEL``` singularity
+The singularity file can be used in a similar manner to the docker container. Important to note is that the `mounting` of local data is using the `--bind` option.
 
 ```bash
-singularity run --writable-tmpfs --bind {folder_name}:/input eTEL.sif open_search -d /input/s228c_orf_aa_decoys.fasta -c 10 -r /input/yeast/PXD000161/ -p open_search
+$ singularity run --writable-tmpfs --bind local_output:/output --bind local_input:/input eTEL.sif open_search -d /input/fasta/species_cds_aa_decoys.fasta -r /input/data/PXD000161/ -p open_search
 ```
 
 ```bash
-singularity run --writable-tmpfs --bind {folder_name}:/input eTEL.sif detect_substitutions -d /input/s228c_orf_cds.fasta -s open_search -r /input/yeast/PXD000161/ -o yeast_translation_errors
+$ singularity run --writable-tmpfs --bind local_output:/output --bind local_input:/input eTEL.sif detect_substitutions -d /input/fasta/species_cds.fasta -s open_search_ionquant -r /input/data/PXD000161/ -o results
 ```
 
 ```bash
-singularity run --writable-tmpfs --bind {folder_name}:/input eTEL.sif create_dataset_report -s open_search -r /input/input/PXD018591/ -o yeast_translation_errors
+$ singularity run --writable-tmpfs --bind local_output:/output --bind local_input:/input eTEL.sif create_dataset_report -s open_search_ionquant -r /input/data/PXD000161/ -o results
 ```
 
 ```bash
-singularity run --writable-tmpfs --bind {folder_name}:/input --bind {BASE_DIR}:/output eTEL.sif create_report -d /input/s228c_orf_cds.fasta -s /output/yeast_results_ionquant
+$ singularity run --writable-tmpfs --bind local_output:/output --bind local_input:/input eTEL.sif create_report -d /input/fasta/species_cds.fasta -s /output/results
 ```
-
-
-**Please add '/' at the end of each raw folder name.**
-
-## The topics might be helpful
 
 ### Changing Singularity default directories
 You can override Singularity's default temporary and cache directories by setting these environment variables before running singularity:
@@ -189,7 +183,7 @@ mTEL is based on the competition of tRNAs and estimates affinity parameters betw
 We assume that the folder ```ecoli``` contains all needed pairs of ```*_codon_counts.csv``` and ```*_substitution_errors.csv``` files.
 A cell volume of 0.6e-18 is assumed for E. coli. We will collect 1000 samples after disgarding 1000 burn-in samples. 
 In total, this run will perform (1000 + 1000) * 10 = 20000 steps. The last 200 samples will be used to estimate the posterior distributions of the indivisual parameters.
-```
+```bash
 $ python3 mTEL/mTEL.py -f ecoli -r tRNA_count/ecoli_tRNA_count.csv -c 0.6e-18 -o output/ecoli/ -s 1000 -p 200 -t 10 -b 1000
 ```
 
@@ -197,7 +191,7 @@ $ python3 mTEL/mTEL.py -f ecoli -r tRNA_count/ecoli_tRNA_count.csv -c 0.6e-18 -o
 We can bootstrap datasets as they can show a high variability. This allows us to explore parameter sensitivity and robustness.
 This run perfomes 20 resamplings with replacement of the datasets found in the folder ```yeast```, keeping the number of datasets constant.
 For each resampling, the model will collect 250 samples after 10 burn-in steps and perform a total of (250 + 10) * 20 = 5200. The last 100 samples of each run will be used to estimate the posterior mean.
-```
+```bash
 $ python3 mTEL/mTEL.py -f yeast -r tRNA_count/yeast_tRNA_count.csv -c 4.2e-17 -o output/yeast/ -s 250 -p 100 -t 20 -b 10 -nb 20
 ```
 
