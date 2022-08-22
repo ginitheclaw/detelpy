@@ -52,7 +52,9 @@ This script then generates a docker container in the '''eTEL''' folder and optio
 ## Build ```eTEL``` singularity file
 
 Many computer clusters do not support docker containers, but instead use singularity. You can create a singularity file from the ```eTEL``` docker container.
+
 > Singularity does not use ```root``` for running the process. Changing permission is necessary.
+
 We provide a [build script](eTEL/build_singularity.sh) to create a singularity file. The build script uses the same ```env``` file for checking all the dependencies.
 The [build script](eTEL/build_singularity.sh) generates a docker archive file ```etel.tar``` which is then used for generating the singularity file. This script generates ```eTEL.sif```.
 
