@@ -18,7 +18,8 @@
 
 # detecting Translation Error Landscape: deTEL 
 deTEL is a simple pipeline that allows for the exploration of translation errors in mass-spectrometry data.
-deTEL consists of two components, eTEL, detecting translation errors in mass-spectrometry data and exploring the empirical translation error landscape.
+deTEL consists of two components:
+eTEL detects translation errors in mass-spectrometry data and explores the empirical translation error landscape.
 mTEL is a model fitted to the translation errors detected by eTEL and describes the multinomial translation error landscape and extends the empirical translation error landscape.
 
 # empirical Translation Error Landscape: eTEL 
@@ -27,19 +28,21 @@ eTEL detects the empirical translation error landscape by first performing an op
 The second step is to extract translation errors using custom pythons scripts packaged [(see: detect_substitutions)](#detect_substitutions).
 The output of eTEL can directly be used to fit the mTEL model [(see: multinomial Translation Error Landscape: mTEL)](#multinomial-translation-error-landscape-mtel).
 
-## Requirements
+## Building eTEL
+
+### Requirements
 eTEL requires fragpipe, philosopher, and MSFragger. 
 - Download and copy fragpipe into the eTEL folder
 within the fragpipe folder, philosopher and MSFragger are expected to be placed into the fragpipe/tools folder:
 - Download and copy philosopher into fragpipe/tools folder
 - Download and copy MSFragger into fragpipe/tools folder
 
-## Build ```eTEL```  docker container
+### Build ```eTEL```  docker container
 
 You can use a [build script](eTEL/build_docker.sh) for building the docker container.
-You can push the completed container to your own docker hup repository if desired.
+You can push the completed container to your own docker hub repository if desired.
 The repoitory can be set by modifying the [build script](eTEL/build_docker.sh).
-The build script uses and ```env``` file in order to check all the dependencies. All the dependencies have to be defined before building a container.
+The build script uses an ```env``` file in order to check all the dependencies. All the dependencies have to be defined before building a container.
 
 ```bash
 eTEL $ chmod u+x build_docker.sh
@@ -49,7 +52,7 @@ eTEL $ ./build_docker.sh
 This script then generates a docker container in the '''eTEL''' folder and optionally pushes the container to the specified repository. 
 
 
-## Build ```eTEL``` singularity file
+### Build ```eTEL``` singularity file
 
 Many computer clusters do not support docker containers, but instead use singularity. You can create a singularity file from the ```eTEL``` docker container.
 
@@ -73,19 +76,20 @@ $ docker run --rm -v output_on_machine:/output
 
 ```eTEL``` expects to find an `\input` and a `\output` folder
 
-```eTEL``` performes nultiple operations.
-- [open_search](#open_search) (Required) Detecting mass-shifts in mass-spectrometry data which are either assosicated with post translational modificaitons or amino acid substitutions.
-- [detect_substitutions](#detect_substitutions) (Required) Remove mass-shifts assosicated with post translational modificaitons and retain mass-shifts that can only be explained by amino acid substitutions.
-- [create_dataset_report](#create_dataset_report) (Optional) create data-set specific report of detected amino acid substitutions.
+```eTEL``` performes multiple operations.
+- [open_search](#open_search) (Required) Detecting mass-shifts in mass-spectrometry data which are either associated with post translational modifications or amino acid substitutions.
+- [detect_substitutions](#detect_substitutions) (Required) Remove mass-shifts associated with post translational modifications and retain mass-shifts that can only be explained by amino acid substitutions.
+- [create_dataset_report](#create_dataset_report) (Optional) create data set-specific report of detected amino acid substitutions.
 - [create_report](#create_report) (Optional) Summarize multiple reports created by [create_dataset_report](#create_dataset_report) into a global report.
 
 ### open_search
 
-* -d: Fasta file of translated CDS located in /input (sub)folder
+* -d: Fasta file of protein sequences located in /input (sub)folder
 * -c: The number of threads
 * -r: Input folder containing multiple raw files.
-* -p: The output prefix.
+* -p: output folder name (created within the input folder)
 
+For example, to process all raw files found in '/input/data/PXD000161/open_search' and store the results in the same directory in a subfolder 'open_search':
 ```bash
 $ docker run --rm -v local_output:/output -v local_input:/input etel open_search -d /input/fasta/species_cds_aa_decoys.fasta -r /input/data/PXD000161/ -p open_search
 ```
@@ -99,27 +103,28 @@ $ docker run --rm --memory=32g --cpus=10 -v local_output:/output -v local_input:
 
 ### detect_substitutions
 
-* -d: Fasta file of codon sequences located in /input folder.
-* -s: Result folder post-fix. e.g. open_search
+* -d: Fasta file of coding sequences located in /input folder.
 * -r: Input folder containing multiple raw files.
-* -o: Output folder name. e.g. results
+* -s: Result folder within the input folder, e.g. as specified by -p in open_search step
+* -o: Output folder name, e.g. results
 
+For example, this will look for open-search results in '/input/data/PXD000161/open_search' and store the substitution detection results in 'results':
 ```bash
 $ docker run --rm -v local_output:/output -v local_input:/input etel detect_substitutions -d /input/fasta/species_cds.fasta -s open_search -r /input/data/PXD000161/ -o results
 ```
 
 ### create_dataset_report
 
-* -s: Result folder post-fix. e.g. open_search
 * -r: Input folder containing multiple raw files
-* -o: Output folder name. e.g. results
+* -s: Result folder within the input folder, e.g. as specified by -p in open_search step
+* -o: Output folder name, e.g. results
 
 ```bash
 $ docker run --rm -v local_output:/output -v local_input:/input etel create_dataset_report -s open_search -r /input/data/PXD000161/ -o results
 ```
 
 ### create_report
-* -d: Fasta file of codon sequences located in /input folder
+* -d: Fasta file with coding sequences
 * -s: Output folder of the substitution tasks. e.g. results
 
 ```bash
@@ -163,7 +168,7 @@ before running singularity.
 
 # multinomial Translation Error Landscape: mTEL
 ![<multinomial Translation Error Landscape (mTEL)](img/mTEL.png)
-mTEL uses observed translation errors to estimate a mutlinomial translation error landscape.
+mTEL uses observed translation errors to estimate a multinomial translation error landscape.
 mTEL is based on the competition of tRNAs and estimates affinity parameters between codon/anticodon pairs.
 
 ## Command line options
@@ -172,7 +177,7 @@ mTEL is based on the competition of tRNAs and estimates affinity parameters betw
 * -o: Output folder.
 * -s: Number of samples of the chain.
 * -p: Number of posterior samples.
-* -c: Cell volume assumed, Default: 4.2e-17 (approximate size of a yeast cell).
+* -c: Cell volume assumed (in cubic micrometers), Default: 4.2e-17 (approximate size of a yeast cell).
 * -t: Number to thin out chain by.
 * -b: Number of burn-in steps.
 * -nb: Number of sub-samplings performed.
