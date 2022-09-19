@@ -40,31 +40,8 @@ OUTPUTFOLDER="${BASEDIR}/${output_folder}/"
 PSM_FILE=${rawfile_folder}${search_res_dir}/psm.tsv
 
 if [[ -f "$PSM_FILE" ]]; then
-    # create folder for crystalC filtered pepXML files and copy files into new folder
-    mkdir -p ${rawfile_folder}${search_res_dir}/pepXML
-    cp ${rawfile_folder}${search_res_dir}/*_c.pepXML ${rawfile_folder}/${search_res_dir}/pepXML/
-
-    # create folder for quantification files and copy files into new folder
-    #mkdir -p ${rawfile_folder}${search_res_dir}/quant
-    #cp ${rawfile_folder}${search_res_dir}/*_quant.csv ${rawfile_folder}/${search_res_dir}/quant/
-
-    # create folder for tsv unfiltered search results and copy files into new folder
-    mkdir -p ${rawfile_folder}${search_res_dir}/tsv
-    raw_folder=${rawfile_folder}
-    raw_files=($( find ${raw_folder} -name '*.raw' ))
-    for raw_file in "${raw_files[@]}"
-    do
-        # copy the tsv files into new folder
-        file_name=($( basename ${raw_file} .raw ))
-        cp ${rawfile_folder}${search_res_dir}/${file_name}.tsv ${rawfile_folder}${search_res_dir}/tsv/${file_name}.tsv
-    done
-
     PREFIX=($(basename ${rawfile_folder} ))
-    PEPFOLDER="${rawfile_folder}${search_res_dir}/pepXML"
-    TSVFOLDER="${rawfile_folder}${search_res_dir}/tsv"
-    #QUANTFOLDER="${rawfile_folder}${search_res_dir}/quant"
-    #python3.7 /workflow/processFP.py -f ${database_name} -pep ${PEPFOLDER} -tsv ${TSVFOLDER} -quant ${QUANTFOLDER} -o ${OUTPUTFOLDER} -p ${PREFIX}
-    python3.7 /workflow/processFP.py -f ${database_name} -pep ${PEPFOLDER} -tsv ${TSVFOLDER} -o ${OUTPUTFOLDER} -p ${PREFIX}
+    python3.7 /workflow/eTEL.py -f ${database_name} -psm ${PSM_FILE} -o ${OUTPUTFOLDER} -p ${PREFIX}
 
     mkdir -p ${OUTPUTFOLDER}/report
     python3.7 /workflow/dataset_report.py -b ${BASEDIR} -f ${PREFIX} -s ${search_res_dir} -o ${OUTPUTFOLDER}
