@@ -89,7 +89,7 @@ $ docker run --rm -v output_on_machine:/output
 * -r: Input folder containing multiple raw files.
 * -p: output folder name (created within the input folder)
 
-For example, to process all raw files found in '/input/data/PXD000161/open_search' and store the results in the same directory in a subfolder 'open_search':
+For example, to process all raw files found in '/input/data/PXD000161' and store the results in the same directory in a subfolder 'open_search':
 ```bash
 $ docker run --rm -v local_output:/output -v local_input:/input etel open_search -d /input/fasta/species_cds_aa_decoys.fasta -r /input/data/PXD000161/ -p open_search
 ```
