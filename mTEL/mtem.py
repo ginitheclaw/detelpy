@@ -131,6 +131,8 @@ class MTEM:
     def __post_init__(self):
         self.REV_COMPL = {c: self.reverse_complement(c) for c in self.CODONS}
 
+        self.codon_idx = {codon: self.THREE_LETTER_AA.index(self.CODONTABLE[codon]) for codon in self.CODONS_NO_STOP}
+
         self.trna = pd.read_csv(self.anticodon_file, delimiter=",", header=0)
 
         # drop STOP AC until we have actual energies for the RFs
@@ -148,8 +150,8 @@ class MTEM:
 
         # these two are needed for the acceptance probability. Pre-cast them to numpy as this seems to take quite a
         # bit of the total computation time
-        self.ap = self.arrival_probabilities['First'].to_numpy()
-        self.ar = self.arrival_rate['ArrivalRate'].to_numpy()
+        self.ap = np.array(self.arrival_probabilities['First'])
+        self.ar = np.array(self.arrival_rate['ArrivalRate'])
 
     def format_wobble_penalties(self, wobble_param):
         """
@@ -180,7 +182,7 @@ class MTEM:
         denominator = self.arrival_rate['ArrivalRate'].sum()
         df_index = self.available_trna
         ap = pd.DataFrame()
-        aa_rate = self.arrival_rate.groupby('AA').sum()
+        aa_rate = self.arrival_rate.groupby('AA').sum(numeric_only=True)
 
         ap['First'] = self.arrival_rate['ArrivalRate'].map(lambda x: x / denominator)
         ap['First_syn'] = self.arrival_rate.apply(lambda row: row['ArrivalRate'] / aa_rate.at[row['AA'], 'ArrivalRate'],
@@ -237,25 +239,26 @@ class MTEM:
         return self.calculate_acceptance_probability(asite_binding_probability)
 
     def calculate_all_substitution_probabilities(self, position_penalty, wobble_set, combine_ile_leu=False, pool=None):
-        sub_probs = pd.DataFrame(index=self.available_trna, columns=self.CODONS_NO_STOP)
+        np_sub_probs = np.zeros(shape=(len(self.CODONS_NO_STOP), len(self.available_trna)), dtype='float')
+
         if pool is None:
-            for current_codon in self.CODONS_NO_STOP:
-                sub_probs[current_codon] = self.calculate_substitution_probability(current_codon, position_penalty,
-                                                                                   wobble_set)
+            for i, current_codon in enumerate(self.CODONS_NO_STOP):
+                np_sub_probs[i] = self.calculate_substitution_probability(current_codon, position_penalty, wobble_set)
         else:
             res = pool.map(partial(self.calculate_substitution_probability, position_penalty, wobble_set),
                            self.CODONS_NO_STOP)
-            for i, current_codon in enumerate(self.CODONS_NO_STOP):
-                sub_probs[current_codon] = res[i]
+            for i, current_codon in range(len(self.CODONS_NO_STOP)):
+                np_sub_probs[i] = res[i]
 
         # Convert codon to anticodon dataframe to codon to amino acid dataframe
-        codon_to_aa = pd.DataFrame(0.0, index=sub_probs.columns, columns=self.THREE_LETTER_AA)
-        for current_codon in sub_probs.columns:
-            for anticodon in sub_probs.index:
+        np_codon_to_aa = np.zeros(shape=(len(self.CODONS_NO_STOP), len(self.THREE_LETTER_AA)), dtype='float')
+        for c, current_codon in enumerate(self.CODONS_NO_STOP):
+            for ac, anticodon in enumerate(self.available_trna):
                 trna = self.REV_COMPL[anticodon]
-                aa = self.CODONTABLE[trna]  # amino acid of the attempting tRNA
-                codon_to_aa.at[current_codon, aa] += sub_probs.at[anticodon, current_codon]
+                aa = self.codon_idx[trna]  # amino acid of the attempting tRNA
+                np_codon_to_aa[c, aa] += np_sub_probs[c, ac]
 
+        codon_to_aa = pd.DataFrame(np_codon_to_aa, index=self.CODONS_NO_STOP, columns=self.THREE_LETTER_AA)
         if combine_ile_leu:
             codon_to_aa['Leu'] = codon_to_aa['Ile'] + codon_to_aa['Leu']
             codon_to_aa = codon_to_aa.drop('Ile', axis=1)
