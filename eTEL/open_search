@@ -140,7 +140,8 @@ echo "now at: rewrite pepxml"
 echo "----------------------------"
 interact_path="${output_dir}interact.pep.xml"
 echo "java -cp ${fragpipe_dir}lib/* com.dmtavt.fragpipe.util.RewritePepxml $interact_path"
-$dry || java -cp ${fragpipe_dir}lib/* com.dmtavt.fragpipe.util.RewritePepxml $interact_path
+$dry || java -cp ${fragpipe_dir}lib/antlr4-runtime-4.7.2.jar:${fragpipe_dir}lib/* com.dmtavt.fragpipe.util.RewritePepxml $interact_path
+#$dry || java -cp ${fragpipe_dir}lib/* com.dmtavt.fragpipe.util.RewritePepxml $interact_path
 echo "----------------------------"
 echo "now at: ProteinProphet"
 echo "----------------------------"
