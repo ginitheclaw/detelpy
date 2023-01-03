@@ -32,6 +32,8 @@ class MCMC:
     alpha_acceptance_counter: int = 0
     beta_acceptance_counter: int = 0
     adaptive_width: int = 100
+    a_proposal_width: float = 0.01
+    b_proposal_width: float = 0.01
 
     trace: list = field(default_factory=list)
 
@@ -80,19 +82,31 @@ class MCMC:
         self.current_log_likelihood = self.proposed_log_likelihood
         self.beta_acceptance_counter += 1
 
-    def accept_parameter_set(self):
+    def update_proposal_width(self):
+        if self.alpha_acceptance_counter / self.adaptive_width < 0.25:
+            self.a_proposal_width *= 0.8
+        if self.alpha_acceptance_counter / self.adaptive_width > 0.35:
+            self.a_proposal_width *= 1.2
+        if self.beta_acceptance_counter / self.adaptive_width < 0.25:
+            self.b_proposal_width *= 0.8
+        if self.beta_acceptance_counter / self.adaptive_width > 0.35:
+            self.b_proposal_width *= 1.2
+
+        self.alpha_acceptance_counter = 0
+        self.beta_acceptance_counter = 0
+
+    def accept_parameter_set(self, log_parameter=False):
         """
         :return: boolean indicating acceptance/rejection of current state
         """
-        accept = False
 
         ratio = (self.proposed_log_likelihood - self.current_log_likelihood)
+        if log_parameter:
+            ratio = ratio - np.sum(self.c_alpha - self.p_alpha)
+
         alpha = -np.random.exponential()
 
-        if ratio > alpha:
-            accept = True
-
-        return accept
+        return ratio > alpha
 
     def position_penalty_trace(self):
         nsamples = len(self.trace)
@@ -100,7 +114,7 @@ class MCMC:
         for i in range(nsamples):
             position_trace[i, :] = self.trace[i].alpha
 
-        return position_trace
+        return np.exp(position_trace)
 
     def wobble_penalty_trace(self):
         nsamples = len(self.trace)
@@ -116,7 +130,7 @@ class MCMC:
         for i, s in enumerate(range(nsamples-samples, nsamples)):
             posterior[i, :] = self.trace[s].alpha
 
-        return posterior
+        return np.exp(posterior)
 
     def wobble_penalty_posterior(self, samples):
         nsamples = len(self.trace)
@@ -160,14 +174,8 @@ class MCMC:
 
         return reordered_data
 
-    def run(self, samples, thinning, burnin, ic_alpha, ic_beta, data, ncores=1):
-        pool = None
-        if ncores > 1:
-            pool = mp.Pool(ncores)
+    def run(self, samples, thinning, burnin, ic_alpha, ic_beta, data):
         data = self.prepare_dataset(data)
-
-        a_proposal_width = 0.01
-        b_proposal_width = 0.01
 
         iterations = (samples+burnin)*thinning
         self.trace = samples*[MCMCstate]
@@ -175,70 +183,36 @@ class MCMC:
         self.c_alpha = ic_alpha
         self.c_beta = ic_beta
         c_beta = self.model.format_wobble_penalties(self.c_beta)
-        p = self.model.calculate_all_substitution_probabilities(self.c_alpha, c_beta, combine_ile_leu=True, pool=pool)
+        p = self.model.calculate_all_substitution_probabilities(np.exp(self.c_alpha), c_beta, combine_ile_leu=True)
         self.current_log_likelihood = self.log_likelihood(data, p)
         print('Initial log(likelihood): {}\n'.format(self.current_log_likelihood))
 
         for i in tqdm(range(0, iterations), file=sys.stdout):
             # Accept/Reject Position penalty
-            self.p_alpha = self.propose(self.c_alpha, a_proposal_width)
+            self.p_alpha = self.propose(self.c_alpha, self.a_proposal_width)
             # forgetting this line caused a bug before. move it into the model itself?
             c_beta = self.model.format_wobble_penalties(self.c_beta)
-            p = self.model.calculate_all_substitution_probabilities(self.p_alpha, c_beta,
-                                                                    combine_ile_leu=True, pool=pool)
+            p = self.model.calculate_all_substitution_probabilities(np.exp(self.p_alpha), c_beta, combine_ile_leu=True)
             self.proposed_log_likelihood = self.log_likelihood(data, p)
-            if self.accept_parameter_set():
+            if self.accept_parameter_set(log_parameter=True):
                 self.update_alpha()
 
             # Accept/Reject Nucleotide Mismatch penalty
-            self.p_beta = self.propose(self.c_beta, b_proposal_width)
+            self.p_beta = self.propose(self.c_beta, self.b_proposal_width)
             p_beta = self.model.format_wobble_penalties(self.p_beta)
-            p = self.model.calculate_all_substitution_probabilities(self.c_alpha, p_beta,
-                                                                    combine_ile_leu=True, pool=pool)
+            p = self.model.calculate_all_substitution_probabilities(np.exp(self.c_alpha), p_beta, combine_ile_leu=True)
             self.proposed_log_likelihood = self.log_likelihood(data, p)
-            if self.accept_parameter_set():
+            if self.accept_parameter_set(log_parameter=False):
                 self.update_beta()
 
             # ---- UPDATE TRACE ----
-            # to avoid this if statement, we could just loop over samples and update everytime.
-            # in order to do the thinning, we would then use an internal loop to do the iterations we don't store
-            # alternatively, we could store everything and thin in the end when the trace is returned to the user.
             if i / thinning >= burnin:
                 if i % thinning == 0:
                     self.trace[int(i/thinning) - burnin] = MCMCstate(alpha=self.c_alpha, beta=self.c_beta,
                                                                      log_likelihood=self.current_log_likelihood)
 
             # ---- ADAPT PROPOSAL WIDTH ----
-            # don't use class variables to adjust function variables.
-            # make all class or all function variables.
             if i != 0 and i % self.adaptive_width == 0:
-                if self.alpha_acceptance_counter/self.adaptive_width < 0.25:
-                    a_proposal_width *= 0.8
-                if self.alpha_acceptance_counter/self.adaptive_width > 0.35:
-                    a_proposal_width *= 1.2
-                if self.beta_acceptance_counter/self.adaptive_width < 0.25:
-                    b_proposal_width *= 0.8
-                if self.beta_acceptance_counter/self.adaptive_width > 0.35:
-                    b_proposal_width *= 1.2
-
-                self.alpha_acceptance_counter = 0
-                self.beta_acceptance_counter = 0
+                self.update_proposal_width()
 
         print('Final log(likelihood): {}\n'.format(self.current_log_likelihood))
-
-
-if __name__ == "__main__":
-    model = mtem.MTEM(anticodon_file="parameter_files/yeast_tRNA_count.csv", cell_volume=4.2e-17)
-    data = [data.DataSet(substitution_file='input_data/pride_filtered_yeast_ionquant/PXD001019_substitution_errors.csv',
-                        count_file='input_data/pride_filtered_yeast_ionquant/PXD001019_codon_counts.csv')]
-    mcmc = MCMC(model=model)
-    ic_pp = np.random.uniform(size=2)
-    ic_wp = np.random.uniform(size=16)
-    mcmc.run(100, 1, 10, ic_pp, ic_wp, data, 1)
-    ppp = mcmc.position_penalty_posterior(10)
-    print(np.mean(ppp, axis=0))
-    wpp = mcmc.wobble_penalty_posterior(10)
-    print(np.mean(wpp, axis=0))
-    wp = model.format_wobble_penalties(np.mean(wpp, axis=0))
-    sub_probs = model.calculate_all_substitution_probabilities(np.mean(ppp, axis=0), wp)
-    print(sub_probs)

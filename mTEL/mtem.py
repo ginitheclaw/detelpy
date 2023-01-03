@@ -28,6 +28,8 @@ class MTEM:
                                                             'GT', 'GG'], repr=False)
     WC_NUC_PAIRS: list = field(default_factory=lambda: ['AA', 'AC', 'AG', 'CA', 'CC', 'CT', 'TC', 'TT', 'TG', 'GA',
                                                         'GT', 'GG', 'AT', 'TA', 'GC', 'CG'], repr=False)
+#    NON_CONST_WC_NUC_PAIRS: list = field(default_factory=lambda: ['AA', 'AC', 'AG', 'CA', 'CC', 'CT', 'TC', 'TT', 'TG',
+#                                                                  'GA', 'GG', 'AT', 'TA', 'GC', 'CG'], repr=False)
     CODONS: list = field(default_factory=lambda: ["GCA", "GCC", "GCG", "GCT", "TGC", "TGT", "GAC", "GAT", "GAA",
                                                   "GAG", "TTT", "TTC", "GGT", "GGC", "GGA", "GGG", "CAT", "CAC",
                                                   "ATT", "ATC", "ATA", "AAA", "AAG", "TTA", "TTG", "CTT", "CTC",
@@ -158,6 +160,7 @@ class MTEM:
         :param wobble_param: wobble parameters exculding Watson-Crick pairs (12)
         :return: Dictionary with wobble parameters, and Watson-Crick Pairs set to 1
         """
+
         ret = dict(zip(self.WC_NUC_PAIRS, wobble_param))
         return ret
 
@@ -210,7 +213,7 @@ class MTEM:
     def calculate_asite_binding_probability(self, acodon, trnas, position_penalty=None, wobble_set=None):
         detection_rates = self.calculate_detection_parameter(trnas, acodon, position_penalty, wobble_set)
         delta_stability = np.exp(-detection_rates)  # stability of codon/anticodon interaction
-        p_binding_a = delta_stability / delta_stability.sum()
+        p_binding_a = delta_stability / np.sum(delta_stability)
 
         return p_binding_a
 
@@ -238,17 +241,11 @@ class MTEM:
                                                                              wobble_set)
         return self.calculate_acceptance_probability(asite_binding_probability)
 
-    def calculate_all_substitution_probabilities(self, position_penalty, wobble_set, combine_ile_leu=False, pool=None):
+    def calculate_all_substitution_probabilities(self, position_penalty, wobble_set, combine_ile_leu=False):
         np_sub_probs = np.zeros(shape=(len(self.CODONS_NO_STOP), len(self.available_trna)), dtype='float')
 
-        if pool is None:
-            for i, current_codon in enumerate(self.CODONS_NO_STOP):
-                np_sub_probs[i] = self.calculate_substitution_probability(current_codon, position_penalty, wobble_set)
-        else:
-            res = pool.map(partial(self.calculate_substitution_probability, position_penalty, wobble_set),
-                           self.CODONS_NO_STOP)
-            for i, current_codon in range(len(self.CODONS_NO_STOP)):
-                np_sub_probs[i] = res[i]
+        for i, current_codon in enumerate(self.CODONS_NO_STOP):
+            np_sub_probs[i] = self.calculate_substitution_probability(current_codon, position_penalty, wobble_set)
 
         # Convert codon to anticodon dataframe to codon to amino acid dataframe
         np_codon_to_aa = np.zeros(shape=(len(self.CODONS_NO_STOP), len(self.THREE_LETTER_AA)), dtype='float')

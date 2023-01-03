@@ -96,8 +96,8 @@ if __name__ == "__main__":
     model = mtem.MTEM(anticodon_file=args.trna_count, cell_volume=float(args.cell_vol))
 
     fitting = mcmc.MCMC(model=model)
-    ic_pp = np.random.uniform(size=2)
-    ic_wp = np.random.uniform(size=16)
+    ic_pp = np.random.normal(size=2)
+    ic_wp = np.random.normal(size=16)
 
     if args.num_bootsrap > 0:
         pos_means_df = pd.DataFrame(0, columns=['Pos 1', 'Pos 2'], index=range(args.num_bootsrap))
@@ -105,7 +105,7 @@ if __name__ == "__main__":
         for k in range(args.num_bootsrap):
             bootstrapped_data = choices(data_list, k=len(data_list))
             print(f"\tPerforming Bootstrap {k+1}/{args.num_bootsrap}")
-            fitting.run(int(args.samples), int(args.thinning), int(args.burnin), ic_pp, ic_wp, bootstrapped_data, 1)
+            fitting.run(int(args.samples), int(args.thinning), int(args.burnin), ic_pp, ic_wp, bootstrapped_data)
 
             log_lik_trace = fitting.likelihood_trace()
             plt.plot(log_lik_trace)
@@ -123,7 +123,7 @@ if __name__ == "__main__":
         wobble_means_df.to_csv(os.path.join(args.output_folder, f"wobble_bootstrap_{out_suffix}.csv"))
 
     else:
-        fitting.run(int(args.samples), int(args.thinning), int(args.burnin), ic_pp, ic_wp, data_list, 1)
+        fitting.run(int(args.samples), int(args.thinning), int(args.burnin), ic_pp, ic_wp, data_list)
         hist_bins = np.max([int(int(args.post_samples)/20), 10])
 
         # TODO: this part is a flipping mess. Needs cleanup
