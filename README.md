@@ -1,4 +1,5 @@
 - [detecting Translation Error Landscape: deTEL](#detecting-translation-error-landscape-detel)
+  - [deTEL Python package](#detel_python_package) 
 - [empirical Translation Error Landscape: eTEL](#empirical-translation-error-landscape-etel)
   - [Requirements](#requirements)
   - [Build ```eTEL```  docker container](#build-etel--docker-container)
@@ -21,6 +22,15 @@ deTEL is a simple pipeline that allows for the exploration of translation errors
 deTEL consists of two components:
 eTEL detects translation errors in mass-spectrometry data and explores the empirical translation error landscape.
 mTEL is a model fitted to the translation errors detected by eTEL and describes the multinomial translation error landscape and extends the empirical translation error landscape.
+
+## deTEL Python package
+```bash
+pip install deTELpy
+
+python -m deTEL mTEL # To run mTEL
+
+python -m deTEL eTEL # To run eTEL
+```
 
 # empirical Translation Error Landscape: eTEL 
 ![empirical Translation Error Landscape (eTEL)](img/eTEL.png)

@@ -1,0 +1,9 @@
+matplotlib
+gooey
+pytest
+pytest-pythonpath
+numpy
+pandas
+numba
+tqdm
+Bio
