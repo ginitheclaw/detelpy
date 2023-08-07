@@ -9,6 +9,7 @@ import argparse
 import time
 import os
 import re
+from gooey import Gooey, GooeyParser
 
 
 def get_codons():
@@ -44,11 +45,11 @@ def count_observed_codons(dp, cds_dict):
     peptideStartPos = np.array(dp['Protein Start'], dtype=int) - 1
     peptideEndPos = np.array(dp['Protein End'], dtype=int)
     for i in range(0, len(proteinID)):
-            sequence = cds_dict[proteinID[i]]
-            codon_seq = codonify(sequence.seq)
+        sequence = cds_dict[proteinID[i]]
+        codon_seq = codonify(sequence.seq)
 
-            codon_peptide = codon_seq[peptideStartPos[i]:peptideEndPos[i]]
-            codon_counts.update(clt.Counter(codon_peptide))
+        codon_peptide = codon_seq[peptideStartPos[i]:peptideEndPos[i]]
+        codon_counts.update(clt.Counter(codon_peptide))
 
     return codon_counts
 
@@ -160,7 +161,6 @@ def prep_folder(arg):
 
 
 def prepare(psm, dm_mass_tol, decoy, cds_names):
-
     psm = psm.loc[psm['Is Unique'], :].copy()
     psm['is_decoy'] = psm['Protein'].map(lambda p: re.search(decoy, p) is not None)
     psm['is_contaminant'] = psm['Protein'].map(lambda p: p not in cds_names)
@@ -177,7 +177,8 @@ def prepare(psm, dm_mass_tol, decoy, cds_names):
     psm.query("n_matched_pos <= 1", inplace=True)
     psm = psm.loc[~((psm['n_matched_pos'] == 1) & (psm["Delta Mass"] < dm_mass_tol) &
                     (psm["Delta Mass"] > -dm_mass_tol)), :]
-    #psm.query(f" not (n_matched_pos == 1 and (`Delta Mass` < {dm_mass_tol}) and (`Delta Mass` > {-dm_mass_tol}))", inplace=True)
+
+    # psm.query(f" not (n_matched_pos == 1 and (`Delta Mass` < {dm_mass_tol}) and (`Delta Mass` > {-dm_mass_tol}))", inplace=True)
 
     def localize_mod(loc):
         x = re.search("[a-z]", loc)
@@ -207,9 +208,9 @@ def retain_subs_with_basepeptide(psm):
     def is_in(x, base_df):
         return base_df.loc[(base_df["Protein"] == x.Protein) & (base_df["raw_file"] == x.raw_file) &
                            (base_df["Protein Start"] < x.mod_loc_in_protein) &
-                           (base_df["Protein End"] > x.mod_loc_in_protein),:].shape[0] > 0
+                           (base_df["Protein End"] > x.mod_loc_in_protein), :].shape[0] > 0
 
-        #return base_df.query(f"Protein == '{x.Protein}' and raw_file == '{x.raw_file}' and "
+        # return base_df.query(f"Protein == '{x.Protein}' and raw_file == '{x.raw_file}' and "
         #                     f"`Protein Start` < {x.mod_loc_in_protein} and "
         #                     f"`Protein End` > {x.mod_loc_in_protein}").shape[0] > 0
 
@@ -230,10 +231,7 @@ def fetch_substituted_codon(row, cds_dict):
     return codon
 
 
-if __name__ == '__main__':
-    print("Setup")
-    tic_total = time.perf_counter()
-
+def run(args):
     parser = argparse.ArgumentParser()
     parser.add_argument("-f", dest="fasta", required=True,
                         help="search database as codon fasta file", metavar="FILE",
@@ -249,10 +247,13 @@ if __name__ == '__main__':
                         help="prefix for experiment naming", default='substitutions')
     parser.add_argument("-tol", dest="tol", required=False,
                         help="m/z tolerance, used to filter DP–BP couples that resemble substitutions "
-                             "and exclude pairs that resemble known PTM", default=0.005)
+                             "and exclude pairs that resemble known PTM", default=0.005, type=float)
     parser.add_argument("-TEST", dest="test", required=False,
                         help="For testing only: use only <X> files", default=-1)
-    args = parser.parse_args()
+    args = parser.parse_args(args)
+
+    print("Setup")
+    tic_total = time.perf_counter()
 
     ntest_files = int(args.test)
     TESTING = ntest_files > -1
@@ -268,10 +269,10 @@ if __name__ == '__main__':
     print("--------------------------------------------------------------------")
 
     # to be set via command line arguments
-    delta_mass_tolerance = args.tol #0.005
-    cds_file = args.fasta #
-    psm_file = args.psm #'input/PXD025934_fragpipe/pepXML'
-    output_folder = args.output_folder #'output/PXD025934_fragpipe/'
+    delta_mass_tolerance = args.tol  # 0.005
+    cds_file = args.fasta  #
+    psm_file = args.psm  # 'input/PXD025934_fragpipe/pepXML'
+    output_folder = args.output_folder  # 'output/PXD025934_fragpipe/'
     decoy_prefix = args.decoy
     output_prefix = args.prefix
 
@@ -299,20 +300,21 @@ if __name__ == '__main__':
     print('Finishing up substitution detection')
     tic = time.perf_counter()
     p = Path(__file__).with_name('danger_mods.csv')
-    danger_mods = pd.read_csv(p) #pd.read_csv('atplab_workflow/danger_mods.csv') #
+    danger_mods = pd.read_csv(p)  # pd.read_csv('atplab_workflow/danger_mods.csv') #
 
     print("\tMark dangerous PTMs")
     psm_df = mark_danger_mods(psm_df, danger_mods, mass_tol=delta_mass_tolerance)
     psm_df = mark_substitutions(psm_df, ms_diff_dict, delta_mass_tolerance)
     psm_subs = retain_subs_with_basepeptide(psm_df)
-    #psm_subs['found_elsewhere'] = psm_subs['modified_peptide'].map(lambda x: peptide_in_proteome(x, cds_dict))
+    # psm_subs['found_elsewhere'] = psm_subs['modified_peptide'].map(lambda x: peptide_in_proteome(x, cds_dict))
 
     near_cognate_mask = define_near_cognate_mask(codons, amino_acids, inverted_codon_table)
 
     psm_subs['codon'] = psm_subs.apply(lambda row: fetch_substituted_codon(row, cds_dict), axis=1)
     psm_subs['origin'] = psm_subs['substitution'].map(lambda x: x.split(' ')[0])
     psm_subs['destination'] = psm_subs['substitution'].map(lambda x: x.split(' ')[2])
-    psm_subs['near_cognate'] = psm_subs.apply(lambda row: near_cognate_mask.loc[row['codon'], row['destination']], axis=1)
+    psm_subs['near_cognate'] = psm_subs.apply(lambda row: near_cognate_mask.loc[row['codon'], row['destination']],
+                                              axis=1)
 
     psm_subs = psm_subs[['Protein', 'Peptide', 'raw_file', 'MSFragger Localization', 'Prev AA', 'Next AA',
                          'PeptideProphet Probability', 'Delta Mass', 'Protein Start', 'Protein End',
@@ -367,3 +369,33 @@ if __name__ == '__main__':
 
     toc_total = time.perf_counter()
     print(f"Analysis finished in {toc_total - tic_total:0.4f} seconds")
+
+
+@Gooey(program_name='eTEL', default_size=(610, 580))
+def main(args):
+    parser = GooeyParser(description="eTEL detects the empirical translation error landscape.")
+    parser.add_argument("-f", dest="fasta", required=True,
+                        help="search database as codon fasta file", metavar="FILE",
+                        type=lambda x: is_valid_file(parser, x), widget="FileChooser")
+    parser.add_argument("-psm", dest="psm", required=True,
+                        help="psm.tsv produced by philisopher", metavar="FILE", widget="FileChooser")
+    parser.add_argument("-o", dest="output_folder", required=True,
+                        help="Output folder", metavar="FILE",
+                        type=lambda x: prep_folder(x), widget="DirChooser")
+    parser.add_argument("-decoy", dest="decoy", required=False,
+                        help="decoy prefix (default: rev_)", default="rev_")
+    parser.add_argument("-p", dest="prefix", required=False,
+                        help="prefix for experiment naming", default='substitutions')
+    parser.add_argument("-tol", dest="tol", required=False,
+                        help="m/z tolerance, used to filter DP–BP couples that resemble substitutions "
+                             "and exclude pairs that resemble known PTM", default=0.005)
+    parser.add_argument("-TEST", dest="test", required=False,
+                        help="For testing only: use only <X> files", default=-1)
+    args = parser.parse_args()
+    run(args)
+
+
+if __name__ == '__main__':
+    import sys
+
+    main(sys.argv[1:])

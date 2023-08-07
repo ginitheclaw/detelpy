@@ -7,8 +7,8 @@ from dataclasses import dataclass, field
 import multiprocessing as mp
 import numpy as np
 
-import mtem
-import data
+from . import mtem
+from . import data
 
 # TODO change mtem to object that can be evaluated at a given parameter set in order to avoid passing model constants
 #  and data through the mcmc. This also allows to keep things cleaner in general
