@@ -186,27 +186,62 @@ def run(args):
         df.to_csv(os.path.join(args.output_folder, f"fitted_energies_{out_suffix}.csv"))
 
 
-@Gooey(program_name='mTEL', default_size=(610, 700))
+from wx.core import wx
+is_dark = wx.SystemSettings.GetAppearance().IsUsingDarkBackground()
+
+print(is_dark)
+
+bg_color = '#343434' if is_dark else '#eeeeee'
+wbg_color = '#262626' if is_dark else '#ffffff'
+fg_color = '#eeeeee' if is_dark else '#000000'
+
+item_default = {
+    'error_color': '#ea7878',
+    'label_color': fg_color,
+    'help_color': fg_color,
+    'full_width': False,
+    'validator': {
+        'type': 'local',
+        'test': 'lambda x: True',
+        'message': ''
+    },
+    'external_validator': {
+        'cmd': '',
+    }
+}
+
+@Gooey(program_name='mTEL',
+       default_size=(610, 700),
+       terminal_panel_color=bg_color,
+       terminal_font_color=fg_color,
+       body_bg_color=bg_color,
+       header_bg_color=wbg_color,
+       footer_bg_color=bg_color,
+       sidebar_bg_color=bg_color,)
 def main(args):
     parser = GooeyParser(
         description="mTEL uses observed translation errors \nto estimate a multinomial translation error landscape.")
+
+    for group in parser.parser._action_groups:
+        group.gooey_options = {'label_color': fg_color, 'description_color': fg_color}
+
     parser.add_argument("-f", dest="all_files", required=True, help="Folder with codon_count and error files",
-                        metavar="FILE", type=lambda x: is_valid_file(parser, x), widget="DirChooser")
+                        metavar="FILE", type=lambda x: is_valid_file(parser, x), widget="DirChooser", gooey_options=item_default)
     parser.add_argument("-r", dest="trna_count", required=True, help="tRNA count file", metavar="FILE",
-                        type=lambda x: is_valid_file(parser, x), widget="FileChooser")
+                        type=lambda x: is_valid_file(parser, x), widget="FileChooser", gooey_options=item_default)
     parser.add_argument("-o", dest="output_folder", required=True, help="Output folder", metavar="FILE",
-                        type=lambda x: prep_folder(x), widget="DirChooser")
-    parser.add_argument("-s", dest="samples", required=True, type=int, help="Number of samples")
-    parser.add_argument("-p", dest="post_samples", required=True, type=int, help="Posterior samples")
-    parser.add_argument("-c", dest="cell_vol", required=False, help="Cell Volume", type=float, default=4.2e-17)
-    parser.add_argument("-t", dest="thinning", required=False, help="Thinning", type=int, default=10)
-    parser.add_argument("-b", dest="burnin", required=False, help="Burn-in", type=int, default=100)
+                        type=lambda x: prep_folder(x), widget="DirChooser", gooey_options=item_default)
+    parser.add_argument("-s", dest="samples", required=True, type=int, help="Number of samples", gooey_options=item_default)
+    parser.add_argument("-p", dest="post_samples", required=True, type=int, help="Posterior samples", gooey_options=item_default)
+    parser.add_argument("-c", dest="cell_vol", required=False, help="Cell Volume", type=float, default=4.2e-17, gooey_options=item_default)
+    parser.add_argument("-t", dest="thinning", required=False, help="Thinning", type=int, default=10, gooey_options=item_default)
+    parser.add_argument("-b", dest="burnin", required=False, help="Burn-in", type=int, default=100, gooey_options=item_default)
     parser.add_argument("-nb", dest="num_bootsrap", required=False, help="Number of subsamples performed", type=int,
-                        default=-1)
+                        default=-1, gooey_options=item_default)
     parser.add_argument("-os", dest="out_suffix", required=False, help="suffix added to output files (default: date)",
-                        type=str, default="")
+                        type=str, default="", gooey_options=item_default)
     parser.add_argument("-a", dest="aggregate", required=False, type=str, default="n",
-                        help="aggregate all datasets by summation (y,n) Default: No (n)")
+                        help="aggregate all datasets by summation (y,n) Default: No (n)", gooey_options=item_default)
 
     args = parser.parse_args()
     run(args)

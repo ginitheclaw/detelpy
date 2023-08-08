@@ -1,4 +1,7 @@
+import io
+import time
 import sys
+from contextlib import redirect_stderr
 
 import matplotlib.pyplot as plt
 from tqdm import tqdm
@@ -10,6 +13,7 @@ import numpy as np
 from . import mtem
 from . import data
 
+
 # TODO change mtem to object that can be evaluated at a given parameter set in order to avoid passing model constants
 #  and data through the mcmc. This also allows to keep things cleaner in general
 
@@ -18,6 +22,7 @@ class MCMCstate:
     alpha: np.array = field(default_factory=np.array)  # position penalty
     beta: np.array = field(default_factory=np.array)  # nucleotide mismatching
     log_likelihood: float = 0.0
+
 
 @dataclass
 class MCMC:
@@ -127,7 +132,7 @@ class MCMC:
     def position_penalty_posterior(self, samples):
         nsamples = len(self.trace)
         posterior = np.zeros(shape=(samples, self.trace[0].alpha.shape[0]))
-        for i, s in enumerate(range(nsamples-samples, nsamples)):
+        for i, s in enumerate(range(nsamples - samples, nsamples)):
             posterior[i, :] = self.trace[s].alpha
 
         return np.exp(posterior)
@@ -135,7 +140,7 @@ class MCMC:
     def wobble_penalty_posterior(self, samples):
         nsamples = len(self.trace)
         posterior = np.zeros(shape=(samples, self.trace[0].beta.shape[0]))
-        for i, s in enumerate(range(nsamples-samples, nsamples)):
+        for i, s in enumerate(range(nsamples - samples, nsamples)):
             posterior[i, :] = self.trace[s].beta
 
         return posterior
@@ -177,8 +182,8 @@ class MCMC:
     def run(self, samples, thinning, burnin, ic_alpha, ic_beta, data):
         data = self.prepare_dataset(data)
 
-        iterations = (samples+burnin)*thinning
-        self.trace = samples*[MCMCstate]
+        iterations = (samples + burnin) * thinning
+        self.trace = samples * [MCMCstate]
 
         self.c_alpha = ic_alpha
         self.c_beta = ic_beta
@@ -186,6 +191,10 @@ class MCMC:
         p = self.model.calculate_all_substitution_probabilities(np.exp(self.c_alpha), c_beta, combine_ile_leu=True)
         self.current_log_likelihood = self.log_likelihood(data, p)
         print('Initial log(likelihood): {}\n'.format(self.current_log_likelihood))
+
+        f = None
+        if not sys.stdin.isatty():
+            f = io.StringIO()
 
         for i in tqdm(range(0, iterations), file=sys.stdout):
             # Accept/Reject Position penalty
@@ -208,11 +217,14 @@ class MCMC:
             # ---- UPDATE TRACE ----
             if i / thinning >= burnin:
                 if i % thinning == 0:
-                    self.trace[int(i/thinning) - burnin] = MCMCstate(alpha=self.c_alpha, beta=self.c_beta,
-                                                                     log_likelihood=self.current_log_likelihood)
+                    self.trace[int(i / thinning) - burnin] = MCMCstate(alpha=self.c_alpha, beta=self.c_beta,
+                                                                       log_likelihood=self.current_log_likelihood)
 
             # ---- ADAPT PROPOSAL WIDTH ----
             if i != 0 and i % self.adaptive_width == 0:
                 self.update_proposal_width()
+
+            if f and i % 12 == 0:
+                print(end ='\n', flush=True)
 
         print('Final log(likelihood): {}\n'.format(self.current_log_likelihood))

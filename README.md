@@ -27,9 +27,13 @@ mTEL is a model fitted to the translation errors detected by eTEL and describes 
 ```bash
 pip install deTELpy
 
-python -m deTEL mTEL # To run mTEL
+python -m deTEL # To run eTEL/mTEL with GUI
 
-python -m deTEL eTEL # To run eTEL
+# To run eTEL with command line
+python -m deTEL eTEL -f tests/resources/s228c_orf_cds.fasta -psm tests/resources/psm.tsv -o tests/output -decoy rev_ -p substitutions -tol 0.005 -TEST -1
+
+# To run mTEL with command line
+python -m deTEL mTEL -f tests/resources/results_ionquant2 -r tests/resources/tRNA_count/yeast_tRNA_count.csv -o tests/output -s 250 -p 100 -c 4.2e-17 -t 10 -b 100 -nb -1 -a n
 ```
 
 # empirical Translation Error Landscape: eTEL 
