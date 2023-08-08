@@ -11,7 +11,7 @@ README = README()  # NOQA
 
 setup(
     name='deTELpy',
-    version='0.1.6',
+    version='0.1.7',
     description='Python package of the deTEL translation error detection pipeline from mass-spectrometry data',
     long_description=README,
     long_description_content_type='text/markdown',
