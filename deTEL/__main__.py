@@ -112,7 +112,7 @@ def run(args):
 import sys
 
 mode = sys.argv[1:]
-print(mode)
+# print(mode)
 if len(mode) == 0:
     main()
     exit(1)
