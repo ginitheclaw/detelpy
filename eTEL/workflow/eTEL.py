@@ -370,32 +370,3 @@ def run(args):
     toc_total = time.perf_counter()
     print(f"Analysis finished in {toc_total - tic_total:0.4f} seconds")
 
-
-@Gooey(program_name='eTEL', default_size=(610, 580))
-def main(args):
-    parser = GooeyParser(description="eTEL detects the empirical translation error landscape.")
-    parser.add_argument("-f", dest="fasta", required=True,
-                        help="search database as codon fasta file", metavar="FILE",
-                        type=lambda x: is_valid_file(parser, x), widget="FileChooser")
-    parser.add_argument("-psm", dest="psm", required=True,
-                        help="psm.tsv produced by philisopher", metavar="FILE", widget="FileChooser")
-    parser.add_argument("-o", dest="output_folder", required=True,
-                        help="Output folder", metavar="FILE",
-                        type=lambda x: prep_folder(x), widget="DirChooser")
-    parser.add_argument("-decoy", dest="decoy", required=False,
-                        help="decoy prefix (default: rev_)", default="rev_")
-    parser.add_argument("-p", dest="prefix", required=False,
-                        help="prefix for experiment naming", default='substitutions')
-    parser.add_argument("-tol", dest="tol", required=False,
-                        help="m/z tolerance, used to filter DP–BP couples that resemble substitutions "
-                             "and exclude pairs that resemble known PTM", default=0.005)
-    parser.add_argument("-TEST", dest="test", required=False,
-                        help="For testing only: use only <X> files", default=-1)
-    args = parser.parse_args()
-    run(args)
-
-
-if __name__ == '__main__':
-    import sys
-
-    main(sys.argv[1:])

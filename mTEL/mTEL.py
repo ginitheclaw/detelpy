@@ -185,34 +185,3 @@ def run(args):
             df[codon] = model.calculate_detection_parameter(model.CODONS, codon, ppp_mean, wp)
         df.to_csv(os.path.join(args.output_folder, f"fitted_energies_{out_suffix}.csv"))
 
-
-@Gooey(program_name='mTEL', default_size=(610, 700))
-def main(args):
-    parser = GooeyParser(
-        description="mTEL uses observed translation errors \nto estimate a multinomial translation error landscape.")
-    parser.add_argument("-f", dest="all_files", required=True, help="Folder with codon_count and error files",
-                        metavar="FILE", type=lambda x: is_valid_file(parser, x), widget="DirChooser")
-    parser.add_argument("-r", dest="trna_count", required=True, help="tRNA count file", metavar="FILE",
-                        type=lambda x: is_valid_file(parser, x), widget="FileChooser")
-    parser.add_argument("-o", dest="output_folder", required=True, help="Output folder", metavar="FILE",
-                        type=lambda x: prep_folder(x), widget="DirChooser")
-    parser.add_argument("-s", dest="samples", required=True, type=int, help="Number of samples")
-    parser.add_argument("-p", dest="post_samples", required=True, type=int, help="Posterior samples")
-    parser.add_argument("-c", dest="cell_vol", required=False, help="Cell Volume", type=float, default=4.2e-17)
-    parser.add_argument("-t", dest="thinning", required=False, help="Thinning", type=int, default=10)
-    parser.add_argument("-b", dest="burnin", required=False, help="Burn-in", type=int, default=100)
-    parser.add_argument("-nb", dest="num_bootsrap", required=False, help="Number of subsamples performed", type=int,
-                        default=-1)
-    parser.add_argument("-os", dest="out_suffix", required=False, help="suffix added to output files (default: date)",
-                        type=str, default="")
-    parser.add_argument("-a", dest="aggregate", required=False, type=str, default="n",
-                        help="aggregate all datasets by summation (y,n) Default: No (n)")
-
-    args = parser.parse_args()
-    run(args)
-
-
-if __name__ == "__main__":
-    import sys
-
-    main(sys.argv[1:])
