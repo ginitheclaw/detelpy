@@ -19,7 +19,7 @@ setup(
     author='Cedric Landerer',
     author_email='landerer@mpi-cbg.de',
     license='BSD',
-    packages=['deTEL', 'deTEL.eTEL', 'deTEL.mTEL', 'deTEL.utility'],
+    packages=['deTEL', 'deTEL.eTEL', 'deTEL.mTEL', 'utility'],
     include_package_data=True,
     install_requires=['pandas==1.3.5',
                       'numpy',

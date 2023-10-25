@@ -56,4 +56,3 @@ ENV DBUS_SESSION_BUS_ADDRESS=/dev/null
 ENTRYPOINT ["/app/run"]
 
 CMD ["run"]
-

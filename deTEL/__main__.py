@@ -1,14 +1,14 @@
 from gooey import Gooey, GooeyParser
 
-from deTEL.eTEL.eTEL import is_valid_file, prep_folder
+from eTEL.workflow.eTEL import is_valid_file, prep_folder
 
 if __name__ == "__main__":
     from mTEL import mTEL
-    from eTEL import eTEL
+    from eTEL.workflow import eTEL
     # print('main')
 else:
     from .mTEL import mTEL
-    from .eTEL import eTEL
+    from .eTEL.workflow import eTEL
     # print('no_main')
 
 
