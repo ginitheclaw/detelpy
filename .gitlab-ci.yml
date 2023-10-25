@@ -1,0 +1,18 @@
+default:
+  tags:
+    - ubuntu-docker
+
+build-and-test-job:
+  stage: build
+  image: python:3.8.18-slim-bullseye
+  before_script:
+    - python --version ; pip --version  # For debugging
+    - apt-get update && apt-get -qy install build-essential libgtk-3-dev libpulse-dev
+    - python -m venv "build_env"
+    - source build_env/bin/activate
+    - python -m pip install --upgrade pip
+    - 'pip install https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-22.04/wxPython-4.2.1-cp38-cp38-linux_x86_64.whl'
+    - python -m pip install .
+    - python -m pip install pytest
+  script:
+    - python -m pytest
