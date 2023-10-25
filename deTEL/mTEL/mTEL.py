@@ -7,11 +7,10 @@ import pandas as pd
 import numpy as np
 import argparse
 import os
-from gooey import Gooey, GooeyParser
 
 from . import mtem
-from . import data
 from . import mcmc
+from .data import DataSet
 
 
 def is_valid_file(p, arg):
@@ -84,7 +83,7 @@ def run(args):
     data_list = len(cc_files) * [None]
     i = 0
     for cc, sub in zip(cc_files, sub_files):
-        dataset = data.DataSet(substitution_file=sub, count_file=cc)
+        dataset = DataSet(substitution_file=sub, count_file=cc)
         data_list[i] = dataset
         i = i + 1
     print(f"\tFound {len(data_list)} datasets")

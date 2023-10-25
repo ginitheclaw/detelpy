@@ -23,10 +23,10 @@ pip install deTELpy
 python -m deTEL # To run eTEL/mTEL with GUI
 
 # To run eTEL with command line
-python -m deTEL eTEL -f tests/resources/s228c_orf_cds.fasta -psm tests/resources/psm.tsv -o tests/output -decoy rev_ -p substitutions -tol 0.005
+python -m deTEL eTEL -f deTEL/tests/resources/s228c_orf_cds.fasta -psm deTEL/tests/resources/psm.tsv -o deTEL/tests/output -decoy rev_ -p substitutions -tol 0.005
 
 # To run mTEL with command line
-python -m deTEL mTEL -f tests/resources/results_ionquant2 -r tests/resources/tRNA_count/yeast_tRNA_count.csv -o tests/output -s 250 -p 100 -c 4.2e-17 -t 10 -b 100 -nb -1 -a n
+python -m deTEL mTEL -f deTEL/tests/resources/results_ionquant2 -r deTEL/tests/resources/tRNA_count/yeast_tRNA_count.csv -o deTEL/tests/output -s 250 -p 100 -c 4.2e-17 -t 10 -b 100 -nb -1 -a n
 ```
 
 # empirical Translation Error Landscape: eTEL 

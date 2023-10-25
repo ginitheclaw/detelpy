@@ -1,17 +1,13 @@
 import io
-import time
 import sys
-from contextlib import redirect_stderr
 
 import matplotlib.pyplot as plt
 from tqdm import tqdm
 from dataclasses import dataclass, field
 
-import multiprocessing as mp
 import numpy as np
 
 from . import mtem
-from . import data
 
 
 # TODO change mtem to object that can be evaluated at a given parameter set in order to avoid passing model constants
