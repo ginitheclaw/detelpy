@@ -39,7 +39,7 @@ def codonify(seq):
     return [seq[i:i + 3] for i in range(0, l, 3)]
 
 
-def count_observed_codons(dp, cds_dict):
+def count_observed_codons(dp: pd.DataFrame, cds_dict: dict):
     codon_counts = clt.Counter()
     proteinID = np.array(dp['Protein'], dtype=str)
     peptideStartPos = np.array(dp['Protein Start'], dtype=int) - 1
@@ -205,16 +205,19 @@ def retain_subs_with_basepeptide(psm):
     base_peptide_df = psm.query('substitution == False and danger == False and zero_shift_peptide')
     print(f'\tidentified {base_peptide_df.shape[0]} base peptides')
 
-    def is_in(x, base_df):
+    def is_in(x, base_df) -> bool:
         return base_df.loc[(base_df["Protein"] == x.Protein) & (base_df["raw_file"] == x.raw_file) &
                            (base_df["Protein Start"] < x.mod_loc_in_protein) &
                            (base_df["Protein End"] > x.mod_loc_in_protein), :].shape[0] > 0
 
-        # return base_df.query(f"Protein == '{x.Protein}' and raw_file == '{x.raw_file}' and "
-        #                     f"`Protein Start` < {x.mod_loc_in_protein} and "
-        #                     f"`Protein End` > {x.mod_loc_in_protein}").shape[0] > 0
+    def get_avg_base_intensity(x, base_df) -> float:
+        """Calculates average base intensity over all peptides matching substitutions provided as x """
+        return base_df.loc[(base_df["Protein"] == x.Protein) & (base_df["raw_file"] == x.raw_file) &
+                           (base_df["Protein Start"] < x.mod_loc_in_protein) &
+                           (base_df["Protein End"] > x.mod_loc_in_protein), "Intensity"].mean()
 
     subs['base_peptide_exists'] = subs.apply(lambda row: is_in(row, base_peptide_df), axis=1)
+    subs['avg_base_intensity'] = subs.apply(lambda row: get_avg_base_intensity(row, base_peptide_df), axis=1)
     return subs.query('base_peptide_exists')
 
 
@@ -318,17 +321,20 @@ def run(args):
 
     psm_subs = psm_subs[['Protein', 'Peptide', 'raw_file', 'MSFragger Localization', 'Prev AA', 'Next AA',
                          'PeptideProphet Probability', 'Delta Mass', 'Protein Start', 'Protein End',
-                         'mod_loc_in_protein', 'codon', 'origin', 'destination', 'substitution', 'near_cognate']]
+                         'mod_loc_in_protein', 'codon', 'origin', 'destination', 'substitution', 'near_cognate',
+                         'Intensity', 'avg_base_intensity']]
 
     psm_subs.rename(columns={'raw_file': 'Rawfile', 'MSFragger Localization': 'Modified_Peptide', 'Prev AA': 'Prev_AA',
                              'Next AA': 'Next_AA', 'PeptideProphet Probability': 'PeptideProphet_Probability',
                              'Delta Mass': 'Delta_Mass', 'Protein Start': 'Protein_Start', 'Protein End': 'Protein_End',
-                             'mod_loc_in_protein': 'Localization_in_Protein'}, inplace=True)
+                             'mod_loc_in_protein': 'Localization_in_Protein', 'Intensity': 'Intensity',
+                             'avg_base_intensity': 'avg_base_intensity'}, inplace=True)
 
     psm_subs = psm_subs.astype({'Protein': str, 'Peptide': str, 'Rawfile': str, 'Modified_Peptide': str, 'Prev_AA': str,
                                 'Next_AA': str, 'PeptideProphet_Probability': float, 'Delta_Mass': float,
                                 'Protein_Start': int, 'Protein_End': int, 'Localization_in_Protein': int, 'codon': str,
-                                'origin': str, 'destination': str, 'substitution': str, 'near_cognate': bool})
+                                'origin': str, 'destination': str, 'substitution': str, 'near_cognate': bool,
+                                'Intensity': float, 'avg_base_intensity': float})
 
     toc = time.perf_counter()
     print(f"\tfinished in {toc - tic:0.4f} seconds")
@@ -336,6 +342,7 @@ def run(args):
 
     print('Calculating Protein and Peptide error rates')
     tic = time.perf_counter()
+    psm_subs['intensity_based_error_rate'] = psm_subs['Intensity'] / (psm_subs['Intensity'] + psm_subs['avg_base_intensity'])
     # peptide count
     psm_pc = pd.DataFrame.from_dict(clt.Counter(psm_df['Protein']), orient='index')
     psm_zs_pc = pd.DataFrame.from_dict(clt.Counter(psm_df.loc[psm_df['zero_shift_peptide'], 'Protein']), orient='index')
@@ -347,19 +354,21 @@ def run(args):
     psm_pc = psm_pc.reset_index()
     psm_pc.fillna(0, inplace=True)
     psm_pc.columns = ['Protein', 'Total', 'No_Mass_Shift', 'Erroneous', 'Total_Error_Rate', 'No_Mass_Shift_Error_Rate']
+    psm_pc.drop(['No_Mass_Shift', 'No_Mass_Shift_Error_Rate'], axis=1, inplace=True)
 
     # codon counting
-    base_codon_count = count_observed_codons(psm_df.query('zero_shift_peptide'), cds_dict)
+    base_codon_count = count_observed_codons(psm_df, cds_dict)
     basepeptide_codon_count = pd.DataFrame.from_dict(base_codon_count, orient='index')
     subs_codon_count = pd.DataFrame.from_dict(clt.Counter(psm_subs['codon']), orient='index')
     total_codon_count = basepeptide_codon_count.join(subs_codon_count, lsuffix='base', rsuffix='substitution')
-    total_codon_count['total'] = total_codon_count['0base'] + total_codon_count['0substitution']
+    total_codon_count['total'] = total_codon_count['0base']
     total_codon_count['error_rate'] = total_codon_count['0substitution'] / total_codon_count['total']
     total_codon_count = total_codon_count.reset_index()
     total_codon_count.fillna(0, inplace=True)
     total_codon_count.columns = ['codon', 'base_count', 'error_count', 'total_count', 'detection_rate']
     psm_cc = total_codon_count.astype({'codon': str, 'base_count': int, 'error_count': int, 'total_count': int,
                                        'detection_rate': float})
+    psm_cc.drop('base_count', axis=1, inplace=True)
     toc = time.perf_counter()
     print(f"\tfinished in {toc - tic:0.4f} seconds")
 
