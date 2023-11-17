@@ -1,5 +1,6 @@
 import io
 from setuptools import setup
+from deTEL import __version__
 
 
 def README():
@@ -11,7 +12,7 @@ README = README()  # NOQA
 
 setup(
     name='deTELpy',
-    version='0.1.8',
+    version=f'{__version__}',
     description='Python package of the deTEL translation error detection pipeline from mass-spectrometry data',
     long_description=README,
     long_description_content_type='text/markdown',
@@ -19,7 +20,7 @@ setup(
     author='Cedric Landerer',
     author_email='landerer@mpi-cbg.de',
     license='BSD',
-    packages=['deTEL', 'deTEL.eTEL', 'deTEL.mTEL', 'utility'],
+    packages=['deTEL', 'deTEL.eTEL', 'deTEL.mTEL', 'deTEL.rTEL', 'utility', 'common'],
     include_package_data=True,
     install_requires=['pandas==1.3.5',
                       'numpy',

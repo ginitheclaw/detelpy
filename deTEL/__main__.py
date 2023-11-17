@@ -1,34 +1,19 @@
 from gooey import Gooey, GooeyParser
 
+from common import bg_color, fg_color, wbg_color, item_default
 from eTEL.workflow.eTEL import is_valid_file, prep_folder
 
 if __name__ == "__main__":
     from mTEL import mTEL
     from eTEL.workflow import eTEL
+    from deTEL.rTEL.open_search import add_parser_arguments, OpenSearchRunner
     # print('main')
 else:
     from .mTEL import mTEL
-    from .eTEL.workflow import eTEL
+    from .eTEL import eTEL
+    from .rTEL.open_search import add_parser_arguments, OpenSearchRunner
     # print('no_main')
 
-
-from wx.core import wx
-is_dark = wx.SystemSettings.GetAppearance().IsUsingDarkBackground()
-
-bg_color = '#343434' if is_dark else '#eeeeee'
-wbg_color = '#262626' if is_dark else '#ffffff'
-fg_color = '#eeeeee' if is_dark else '#000000'
-
-item_default = {
-    'error_color': '#ea7878',
-    'label_color': fg_color,
-    'help_color': fg_color,
-    'description_color': fg_color,
-    'full_width': False,
-    'external_validator': {
-        'cmd': '',
-    }
-}
 
 @Gooey(
     program_name="deTEL",
@@ -54,9 +39,9 @@ def main():
                            help="search database as codon fasta file", metavar="FILE",
                            type=lambda x: is_valid_file(parser, x), widget="FileChooser", gooey_options=item_default)
     eTEL_args.add_argument("-psm", dest="psm", required=True,
-                           help="psm.tsv produced by philisopher", metavar="FILE", widget="FileChooser", gooey_options=item_default)
+                           help="psm.tsv produced by Philosopher", metavar="FILE", widget="FileChooser", gooey_options=item_default)
     eTEL_args.add_argument("-o", dest="output_folder", required=True,
-                           help="Output folder", metavar="FILE",
+                           help="Output folder", metavar="DIR",
                            type=lambda x: prep_folder(x), widget="DirChooser", gooey_options=item_default)
     eTEL_args.add_argument("-decoy", dest="decoy", required=False,
                            help="decoy prefix (default: rev_)", default="rev_", gooey_options=item_default)
@@ -72,14 +57,13 @@ def main():
     mTEL_args = mTEL_runner.add_argument_group("mTEL", description="mTEL uses observed translation errors \nto estimate a multinomial translation error landscape.", gooey_options=item_default)
 
     mTEL_args.add_argument("-f", dest="all_files", required=True, help="Folder with codon_count and error files",
-                        metavar="FILE", type=lambda x: is_valid_file(parser, x), widget="DirChooser",
+                        metavar="DIR", type=lambda x: is_valid_file(parser, x), widget="DirChooser",
                         # default="tests/resources/results_ionquant2",
                            gooey_options=item_default)
     mTEL_args.add_argument("-r", dest="trna_count", required=True, help="tRNA count file", metavar="FILE",
                            # default="tests/resources/tRNA_count/yeast_tRNA_count.csv",
                         type=lambda x: is_valid_file(parser, x), widget="FileChooser", gooey_options=item_default)
-    mTEL_args.add_argument("-o", dest="output_folder", required=True, help="Output folder", metavar="FILE",
-                           # default="tests/output",
+    mTEL_args.add_argument("-o", dest="output_folder", required=True, help="Output folder", metavar="DIR",
                         type=lambda x: prep_folder(x), widget="DirChooser", gooey_options=item_default)
     mTEL_args.add_argument("-s", dest="samples", required=True, type=int, help="Number of samples",
                             # default="250",
@@ -97,9 +81,13 @@ def main():
     mTEL_args.add_argument("-a", dest="aggregate", required=False, type=str, default="n",
                         help="aggregate all datasets by summation (y,n) Default: No (n)", gooey_options=item_default)
 
+    rtel_runner = subs.add_parser("rTEL", prog="rTEL")
+    rtel_args = rtel_runner.add_argument_group("rTEL",
+                                               description="rTEL reveals FDR controlled mass-shifts between expected and observed peptides, potentially translation errors.",
+                                               gooey_options=item_default)
+    add_parser_arguments(rtel_args, is_gooey_parser=True)
     args = parser.parse_args()
     run(args)
-    # convert(args.input_file, args.output_file)
 
 
 def run(args):
@@ -107,6 +95,8 @@ def run(args):
         eTEL.run(args)
     elif args.command == "mTEL":
         mTEL.run(args)
+    elif args.command == "rTEL":
+        OpenSearchRunner().run(args)
 
 
 import sys
@@ -121,6 +111,8 @@ else:
         mTEL.run(sys.argv[2:])
     elif mode[0] == 'eTEL':
         eTEL.run(sys.argv[2:])
+    elif mode[0] == 'rTEL':
+        OpenSearchRunner().run(sys.argv[2:])
     else:
         print('Argument error. Argument length: ', len(mode))
         exit(1)

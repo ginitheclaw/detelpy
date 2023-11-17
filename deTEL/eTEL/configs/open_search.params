@@ -1,4 +1,4 @@
-database_name = /input/s228c_orf_aa_decoys.fasta			# Path to the protein database file in FASTA format.
+database_name = /app/test_data/s228c_orf_aa_decoys.fasta
 num_threads = 10
 
 precursor_mass_lower = -135			# Lower bound of the precursor mass window.
