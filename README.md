@@ -57,22 +57,32 @@ Once you have a copy of the source, you can embed it in your own Python package,
 ```shell
 $ cd detelpy
 $ python3 -m venv detelpy-env
-$source detelpy-env/bin/activate
+$ source detelpy-env/bin/activate
 (venv) $ python -m pip install .
+```
+
+## Install external requirements
+
+Mono is required to read and process Thermo Fisher RAW files according to the [documentation](https://mobiusklein.github.io/ms_deisotope/docs/_build/html/data_source/formats.html#thermo-fisher-raw) and the testing we have done.
+Installation instruction for mono could be found [here](https://www.mono-project.com/download/stable/#download-lin) for the various operating systems.
+
+### e.g. macOS
+```shell
+brew install mono
 ```
 
 ## Quick start
 ```bash
-python -m deTEL # To run eTEL/mTEL with GUI
+python -m deTEL # To run rTEL/eTEL/mTEL with GUI
+
+# To run rTEL with command line
+python -m deTEL rTEL deTEL/tests/resources/s228c_orf_aa_decoys.fasta deTEL/tests/resources/RAW/PXD018591
 
 # To run eTEL with command line
 python -m deTEL eTEL -f deTEL/tests/resources/s228c_orf_cds.fasta -psm deTEL/tests/resources/psm.tsv -o deTEL/tests/output -decoy rev_ -p substitutions -tol 0.005
 
 # To run mTEL with command line
 python -m deTEL mTEL -f deTEL/tests/resources/results_ionquant2 -r deTEL/tests/resources/tRNA_count/yeast_tRNA_count.csv -o deTEL/tests/output -s 250 -p 100 -c 4.2e-17 -t 10 -b 100 -nb -1 -a n
-
-# To run rTEL with command line
-python -m deTEL rTEL deTEL/tests/resources/s228c_orf_aa_decoys.fasta deTEL/tests/resources/RAW/PXD018591
 ```
 
 # rTEL

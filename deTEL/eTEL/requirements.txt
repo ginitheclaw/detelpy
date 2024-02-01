@@ -7,7 +7,6 @@ scipy
 seaborn
 matplotlib
 Jinja2
-pathlib
 ms_deisotope
 brain-isotopic-distribution
 pebble
