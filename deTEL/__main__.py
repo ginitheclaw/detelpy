@@ -1,18 +1,15 @@
 from gooey import Gooey, GooeyParser
-
 from common import bg_color, fg_color, wbg_color, item_default
-from eTEL.workflow.eTEL import is_valid_file, prep_folder
+
 
 if __name__ == "__main__":
     from mTEL import mTEL
-    from eTEL.workflow import eTEL
+    from deTEL.eTEL.workflow.eTEL import ETelRunner, prep_folder, is_valid_file
     from deTEL.rTEL.open_search import add_parser_arguments, OpenSearchRunner
-    # print('main')
 else:
     from .mTEL import mTEL
     from .eTEL import eTEL
     from .rTEL.open_search import add_parser_arguments, OpenSearchRunner
-    # print('no_main')
 
 
 @Gooey(
@@ -92,7 +89,7 @@ def main():
 
 def run(args):
     if args.command == "eTEL":
-        eTEL.run(args)
+        ETelRunner().run(args)
     elif args.command == "mTEL":
         mTEL.run(args)
     elif args.command == "rTEL":
@@ -102,7 +99,6 @@ def run(args):
 import sys
 
 mode = sys.argv[1:]
-# print(mode)
 if len(mode) == 0:
     main()
     exit(1)
@@ -110,7 +106,7 @@ else:
     if mode[0] == 'mTEL':
         mTEL.run(sys.argv[2:])
     elif mode[0] == 'eTEL':
-        eTEL.run(sys.argv[2:])
+        ETelRunner().run(sys.argv[2:])
     elif mode[0] == 'rTEL':
         OpenSearchRunner().run(sys.argv[2:])
     else:

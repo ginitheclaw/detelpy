@@ -1,3 +1,6 @@
+import logging
+import sys
+
 import numpy as np
 import collections as clt
 import pandas as pd
@@ -9,7 +12,11 @@ import argparse
 import time
 import os
 import re
-from gooey import Gooey, GooeyParser
+
+from deTEL.eTEL.workflow import CODON_COUNTS_TABLE_COLUMN_NAMES_LIST, CODON_COUNTS_TABLE_COLUMN_NAMES_DICT
+from deTEL.eTEL.workflow.dataset_report import plot_codon_counts, plot_hyperscore_distribution, plot_peptide_hist
+from deTEL.eTEL.workflow.extract_peptides import extract_peptides
+from deTEL.eTEL.workflow.substitution_report import generate_substitution_report
 
 
 def get_codons():
@@ -178,8 +185,6 @@ def prepare(psm, dm_mass_tol, decoy, cds_names):
     psm = psm.loc[~((psm['n_matched_pos'] == 1) & (psm["Delta Mass"] < dm_mass_tol) &
                     (psm["Delta Mass"] > -dm_mass_tol)), :]
 
-    # psm.query(f" not (n_matched_pos == 1 and (`Delta Mass` < {dm_mass_tol}) and (`Delta Mass` > {-dm_mass_tol}))", inplace=True)
-
     def localize_mod(loc):
         x = re.search("[a-z]", loc)
         return x.span()[0] if x is not None else -1
@@ -200,27 +205,6 @@ def prepare(psm, dm_mass_tol, decoy, cds_names):
     return psm
 
 
-def retain_subs_with_basepeptide(psm):
-    subs = psm.query('substitution != False and danger == False').copy()
-    base_peptide_df = psm.query('substitution == False and danger == False and zero_shift_peptide')
-    print(f'\tidentified {base_peptide_df.shape[0]} base peptides')
-
-    def is_in(x, base_df) -> bool:
-        return base_df.loc[(base_df["Protein"] == x.Protein) & (base_df["raw_file"] == x.raw_file) &
-                           (base_df["Protein Start"] < x.mod_loc_in_protein) &
-                           (base_df["Protein End"] > x.mod_loc_in_protein), :].shape[0] > 0
-
-    def get_avg_base_intensity(x, base_df) -> float:
-        """Calculates average base intensity over all peptides matching substitutions provided as x """
-        return base_df.loc[(base_df["Protein"] == x.Protein) & (base_df["raw_file"] == x.raw_file) &
-                           (base_df["Protein Start"] < x.mod_loc_in_protein) &
-                           (base_df["Protein End"] > x.mod_loc_in_protein), "Intensity"].mean()
-
-    subs['base_peptide_exists'] = subs.apply(lambda row: is_in(row, base_peptide_df), axis=1)
-    subs['avg_base_intensity'] = subs.apply(lambda row: get_avg_base_intensity(row, base_peptide_df), axis=1)
-    return subs.query('base_peptide_exists')
-
-
 def fetch_substituted_codon(row, cds_dict):
     mod_loc = row.mod_loc_in_protein
     prot = row.Protein
@@ -234,13 +218,16 @@ def fetch_substituted_codon(row, cds_dict):
     return codon
 
 
-def run(args):
+def parse_args(args):
+    """Parse and retrieve input arguments."""
     parser = argparse.ArgumentParser()
     parser.add_argument("-f", dest="fasta", required=True,
                         help="search database as codon fasta file", metavar="FILE",
                         type=lambda x: is_valid_file(parser, x))
     parser.add_argument("-psm", dest="psm", required=True,
-                        help="psm.tsv produced by philisopher", metavar="FILE")
+                        help="psm.tsv produced by philosopher", metavar="FILE")
+    parser.add_argument("-s", dest="open_search_output", required=True,
+                        help="Absolute path to the open_search/rTEL output folder.", metavar="DIR")
     parser.add_argument("-o", dest="output_folder", required=True,
                         help="Output folder", metavar="FILE",
                         type=lambda x: prep_folder(x))
@@ -251,131 +238,247 @@ def run(args):
     parser.add_argument("-tol", dest="tol", required=False,
                         help="m/z tolerance, used to filter DP–BP couples that resemble substitutions "
                              "and exclude pairs that resemble known PTM", default=0.005, type=float)
-    parser.add_argument("-TEST", dest="test", required=False,
-                        help="For testing only: use only <X> files", default=-1)
-    args = parser.parse_args(args)
+    parser.add_argument("-gr", "--generate-report",
+                        default=False,
+                        help="Option to generate a full dataset report.",
+                        action='store_true')
+    parser.add_argument("-v", "--verbose",
+                        help="Turns on verbosity.",
+                        default=False,
+                        action='store_true')
+    return parser.parse_args(args), parser
 
-    print("Setup")
-    tic_total = time.perf_counter()
 
-    ntest_files = int(args.test)
-    TESTING = ntest_files > -1
+class ETelRunner(object):
 
-    print("\n\n\n")
-    print("--------------------------------------------------------------------")
-    print(f"fasta database file: {args.fasta}")
-    print(f"psm file: {args.psm}")
-    print(f"decoy prefix: {args.decoy}")
-    print(f"Output folder: {args.output_folder}")
-    print(f"Output file prefix: {args.prefix}")
-    print(f"M/Z tolerance: {args.tol}")
-    print("--------------------------------------------------------------------")
+    def __init__(self):
+        self.logger = logging.getLogger("detelpy.eTEL")
+        file_handler = logging.StreamHandler()
+        formatter = logging.Formatter("%(asctime)s:%(name)s:%(levelname)s: %(message)s")
+        file_handler.setFormatter(formatter)
+        self.logger.addHandler(file_handler)
 
-    # to be set via command line arguments
-    delta_mass_tolerance = args.tol  # 0.005
-    cds_file = args.fasta  #
-    psm_file = args.psm  # 'input/PXD025934_fragpipe/pepXML'
-    output_folder = args.output_folder  # 'output/PXD025934_fragpipe/'
-    decoy_prefix = args.decoy
-    output_prefix = args.prefix
+    def run(self, args):
+        """Main function."""
+        args, parser = parse_args(args)
+        if args.verbose:
+            self.logger.setLevel(logging.DEBUG)
+        else:
+            self.logger.setLevel(logging.INFO)
 
-    ms_diff_dict = get_mass_substitution_dict()
-    codons = get_codons()
-    amino_acids = 'FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG'  # corresponds to codons
-    codon_table = dict(zip(codons, amino_acids))
-    inverted_codon_table = invert_codon_table(codon_table)
-    inverted_codon_table['L'] = inverted_codon_table['L'] + inverted_codon_table['I']
+        self.logger.info("Running eTEL workflow...")
 
-    print("Reading sequences")
-    tic = time.perf_counter()
-    cds_dict = SeqIO.to_dict(SeqIO.parse(cds_file, 'fasta'))
-    toc = time.perf_counter()
-    print(f"\tfinished in {toc - tic:0.4f} seconds")
-    print(f"\t# of sequences in database: {len(cds_dict)}")
+        tic_total = time.perf_counter()
+        self.logger.info("----Setup-----------------------------------------------------------")
+        self.logger.info(f"FASTA database file: {args.fasta}")
+        self.logger.info(f"PSM file: {args.psm}")
+        self.logger.info(f"decoy prefix: {args.decoy}")
+        self.logger.info(f"Output folder: {args.output_folder}")
+        self.logger.info(f"Output file prefix: {args.prefix}")
+        self.logger.info(f"M/Z tolerance: {args.tol}")
+        self.logger.info("--------------------------------------------------------------------")
 
-    print('Reading and preparing PSM file')
-    tic = time.perf_counter()
-    psm_df = pd.read_csv(psm_file, sep='\t', index_col=0)
-    psm_df = prepare(psm_df, dm_mass_tol=delta_mass_tolerance, decoy=decoy_prefix, cds_names=cds_dict.keys())
-    toc = time.perf_counter()
-    print(f"\tfinished in {toc - tic:0.4f} seconds")
+        # to be set via command line arguments
+        delta_mass_tolerance = args.tol  # 0.005
+        cds_file = args.fasta  #
+        psm_file = args.psm  # 'input/PXD025934_fragpipe/pepXML'
+        output_folder = args.output_folder  # 'output/PXD025934_fragpipe/'
+        decoy_prefix = args.decoy
+        output_prefix = args.prefix
+        open_search_output_path = Path(args.open_search_output)
+        # Please note: The assumption made is that the open_search output folder will always be written into the RAW file folder by open_search
+        raw_file_folder_path = open_search_output_path.parent
 
-    print('Finishing up substitution detection')
-    tic = time.perf_counter()
-    p = Path(__file__).with_name('danger_mods.csv')
-    danger_mods = pd.read_csv(p)  # pd.read_csv('atplab_workflow/danger_mods.csv') #
+        ms_diff_dict = get_mass_substitution_dict()
+        codons = get_codons()
+        amino_acids = 'FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG'  # corresponds to codons
+        codon_table = dict(zip(codons, amino_acids))
+        inverted_codon_table = invert_codon_table(codon_table)
+        inverted_codon_table['L'] = inverted_codon_table['L'] + inverted_codon_table['I']
 
-    print("\tMark dangerous PTMs")
-    psm_df = mark_danger_mods(psm_df, danger_mods, mass_tol=delta_mass_tolerance)
-    psm_df = mark_substitutions(psm_df, ms_diff_dict, delta_mass_tolerance)
-    psm_subs = retain_subs_with_basepeptide(psm_df)
-    # psm_subs['found_elsewhere'] = psm_subs['modified_peptide'].map(lambda x: peptide_in_proteome(x, cds_dict))
+        self.logger.info("Reading sequences...")
+        tic = time.perf_counter()
+        cds_dict = SeqIO.to_dict(SeqIO.parse(cds_file, 'fasta'))
+        self.logger.info(f"Number of sequence(s) in database: {len(cds_dict)}")
+        toc = time.perf_counter()
+        self.logger.info(f"Sequences reading finished in {toc - tic:0.4f} seconds.")
 
-    near_cognate_mask = define_near_cognate_mask(codons, amino_acids, inverted_codon_table)
+        self.logger.info('Reading and preparing PSM file...')
+        tic = time.perf_counter()
+        psm_df = pd.read_csv(psm_file, sep='\t', index_col=0)
+        psm_df = prepare(psm_df, dm_mass_tol=delta_mass_tolerance, decoy=decoy_prefix, cds_names=cds_dict.keys())
+        toc = time.perf_counter()
+        self.logger.info(f"PSM file preparation finished in {toc - tic:0.4f} seconds.")
 
-    psm_subs['codon'] = psm_subs.apply(lambda row: fetch_substituted_codon(row, cds_dict), axis=1)
-    psm_subs['origin'] = psm_subs['substitution'].map(lambda x: x.split(' ')[0])
-    psm_subs['destination'] = psm_subs['substitution'].map(lambda x: x.split(' ')[2])
-    psm_subs['near_cognate'] = psm_subs.apply(lambda row: near_cognate_mask.loc[row['codon'], row['destination']],
-                                              axis=1)
+        self.logger.info('Running substitution detection...')
+        tic = time.perf_counter()
+        p = Path(__file__).with_name('danger_mods.csv')
+        danger_mods = pd.read_csv(p)
 
-    psm_subs = psm_subs[['Protein', 'Peptide', 'raw_file', 'MSFragger Localization', 'Prev AA', 'Next AA',
-                         'PeptideProphet Probability', 'Delta Mass', 'Protein Start', 'Protein End',
-                         'mod_loc_in_protein', 'codon', 'origin', 'destination', 'substitution', 'near_cognate',
-                         'Intensity', 'avg_base_intensity']]
+        self.logger.info("Marking dangerous PTMs...")
+        psm_df = mark_danger_mods(psm_df, danger_mods, mass_tol=delta_mass_tolerance)
+        psm_df = mark_substitutions(psm_df, ms_diff_dict, delta_mass_tolerance)
+        psm_subs = self.retain_subs_with_basepeptide(psm_df)
 
-    psm_subs.rename(columns={'raw_file': 'Rawfile', 'MSFragger Localization': 'Modified_Peptide', 'Prev AA': 'Prev_AA',
-                             'Next AA': 'Next_AA', 'PeptideProphet Probability': 'PeptideProphet_Probability',
-                             'Delta Mass': 'Delta_Mass', 'Protein Start': 'Protein_Start', 'Protein End': 'Protein_End',
-                             'mod_loc_in_protein': 'Localization_in_Protein', 'Intensity': 'Intensity',
-                             'avg_base_intensity': 'avg_base_intensity'}, inplace=True)
+        near_cognate_mask = define_near_cognate_mask(codons, amino_acids, inverted_codon_table)
 
-    psm_subs = psm_subs.astype({'Protein': str, 'Peptide': str, 'Rawfile': str, 'Modified_Peptide': str, 'Prev_AA': str,
-                                'Next_AA': str, 'PeptideProphet_Probability': float, 'Delta_Mass': float,
-                                'Protein_Start': int, 'Protein_End': int, 'Localization_in_Protein': int, 'codon': str,
-                                'origin': str, 'destination': str, 'substitution': str, 'near_cognate': bool,
-                                'Intensity': float, 'avg_base_intensity': float})
+        psm_subs['codon'] = psm_subs.apply(lambda row: fetch_substituted_codon(row, cds_dict), axis=1)
+        psm_subs['origin'] = psm_subs['substitution'].map(lambda x: x.split(' ')[0])
+        psm_subs['destination'] = psm_subs['substitution'].map(lambda x: x.split(' ')[2])
+        psm_subs['near_cognate'] = psm_subs.apply(lambda row: near_cognate_mask.loc[row['codon'], row['destination']],
+                                                  axis=1)
 
-    toc = time.perf_counter()
-    print(f"\tfinished in {toc - tic:0.4f} seconds")
-    print(f"\tDetected {psm_subs.shape[0]} substitutions")
+        psm_subs = psm_subs[['Protein', 'Peptide', 'raw_file', 'MSFragger Localization', 'Prev AA', 'Next AA',
+                             'Charge', 'Retention', 'Calculated Peptide Mass',
+                             'PeptideProphet Probability', 'Delta Mass', 'Protein Start', 'Protein End',
+                             'mod_loc_in_protein', 'codon', 'origin', 'destination', 'substitution', 'near_cognate',
+                             'Intensity', 'avg_base_intensity']]
 
-    print('Calculating Protein and Peptide error rates')
-    tic = time.perf_counter()
-    psm_subs['intensity_based_error_rate'] = psm_subs['Intensity'] / (psm_subs['Intensity'] + psm_subs['avg_base_intensity'])
-    # peptide count
-    psm_pc = pd.DataFrame.from_dict(clt.Counter(psm_df['Protein']), orient='index')
-    psm_zs_pc = pd.DataFrame.from_dict(clt.Counter(psm_df.loc[psm_df['zero_shift_peptide'], 'Protein']), orient='index')
-    psm_subs_pc = pd.DataFrame.from_dict(clt.Counter(psm_subs['Protein']), orient='index')
-    psm_pc = psm_pc.join(psm_zs_pc, lsuffix='Total', rsuffix='zero_shift')
-    psm_pc = psm_pc.join(psm_subs_pc, lsuffix='Total', rsuffix='subs')
-    psm_pc['Error_rate'] = psm_pc[0] / psm_pc['0Total']
-    psm_pc['ZS_Error_rate'] = psm_pc[0] / psm_pc['0zero_shift']
-    psm_pc = psm_pc.reset_index()
-    psm_pc.fillna(0, inplace=True)
-    psm_pc.columns = ['Protein', 'Total', 'No_Mass_Shift', 'Erroneous', 'Total_Error_Rate', 'No_Mass_Shift_Error_Rate']
-    psm_pc.drop(['No_Mass_Shift', 'No_Mass_Shift_Error_Rate'], axis=1, inplace=True)
+        psm_subs.rename(
+            columns={'raw_file': 'Rawfile', 'MSFragger Localization': 'Modified_Peptide', 'Prev AA': 'Prev_AA',
+                     'Next AA': 'Next_AA', 'Charge': 'Charge', 'Retention': 'Retention', 'Calculated Peptide Mass': 'Calculated_Peptide_Mass',
+                     'PeptideProphet Probability': 'PeptideProphet_Probability',
+                     'Delta Mass': 'Delta_Mass', 'Protein Start': 'Protein_Start', 'Protein End': 'Protein_End',
+                     'mod_loc_in_protein': 'Localization_in_Protein', 'Intensity': 'Intensity',
+                     'avg_base_intensity': 'avg_base_intensity'}, inplace=True)
 
-    # codon counting
-    base_codon_count = count_observed_codons(psm_df, cds_dict)
-    basepeptide_codon_count = pd.DataFrame.from_dict(base_codon_count, orient='index')
-    subs_codon_count = pd.DataFrame.from_dict(clt.Counter(psm_subs['codon']), orient='index')
-    total_codon_count = basepeptide_codon_count.join(subs_codon_count, lsuffix='base', rsuffix='substitution')
-    total_codon_count['total'] = total_codon_count['0base']
-    total_codon_count['error_rate'] = total_codon_count['0substitution'] / total_codon_count['total']
-    total_codon_count = total_codon_count.reset_index()
-    total_codon_count.fillna(0, inplace=True)
-    total_codon_count.columns = ['codon', 'base_count', 'error_count', 'total_count', 'detection_rate']
-    psm_cc = total_codon_count.astype({'codon': str, 'base_count': int, 'error_count': int, 'total_count': int,
-                                       'detection_rate': float})
-    psm_cc.drop('base_count', axis=1, inplace=True)
-    toc = time.perf_counter()
-    print(f"\tfinished in {toc - tic:0.4f} seconds")
+        psm_subs = psm_subs.astype(
+            {'Protein': str, 'Peptide': str, 'Rawfile': str, 'Modified_Peptide': str, 'Prev_AA': str,
+             'Next_AA': str, 'Charge': int, 'Retention': float, 'Calculated_Peptide_Mass': float, 'PeptideProphet_Probability': float, 'Delta_Mass': float,
+             'Protein_Start': int, 'Protein_End': int, 'Localization_in_Protein': int, 'codon': str,
+             'origin': str, 'destination': str, 'substitution': str, 'near_cognate': bool,
+             'Intensity': float, 'avg_base_intensity': float})
 
-    psm_subs.to_csv(os.path.join(output_folder, output_prefix + '_substitution_errors.csv'))
-    psm_cc.to_csv(os.path.join(output_folder, output_prefix + '_codon_counts.csv'))
-    psm_pc.to_csv(os.path.join(output_folder, output_prefix + '_peptide_counts.csv'))
 
-    toc_total = time.perf_counter()
-    print(f"Analysis finished in {toc_total - tic_total:0.4f} seconds")
+        toc = time.perf_counter()
+        self.logger.info(f"Detected {psm_subs.shape[0]} substitutions.")
+        self.logger.info(f"Substitution detection finished in {toc - tic:0.4f} seconds.")
 
+        self.logger.info('Calculating protein and peptide error rates...')
+        tic = time.perf_counter()
+        psm_subs['intensity_based_error_rate'] = psm_subs['Intensity'] / (psm_subs['Intensity'] + psm_subs['avg_base_intensity'])
+        # peptide count
+        psm_pc = pd.DataFrame.from_dict(clt.Counter(psm_df['Protein']), orient='index')
+        psm_zs_pc = pd.DataFrame.from_dict(clt.Counter(psm_df.loc[psm_df['zero_shift_peptide'], 'Protein']), orient='index')
+        psm_subs_pc = pd.DataFrame.from_dict(clt.Counter(psm_subs['Protein']), orient='index')
+        psm_pc = psm_pc.join(psm_zs_pc, lsuffix='Total', rsuffix='zero_shift')
+        psm_pc = psm_pc.join(psm_subs_pc, lsuffix='Total', rsuffix='subs')
+        psm_pc['Error_rate'] = psm_pc[0] / psm_pc['0Total']
+        psm_pc['ZS_Error_rate'] = psm_pc[0] / psm_pc['0zero_shift']
+        psm_pc = psm_pc.reset_index()
+        psm_pc.fillna(0, inplace=True)
+        psm_pc.columns = ['Protein', 'Total', 'No_Mass_Shift', 'Erroneous', 'Total_Error_Rate', 'No_Mass_Shift_Error_Rate']
+        psm_pc.drop(['No_Mass_Shift', 'No_Mass_Shift_Error_Rate'], axis=1, inplace=True)
+
+        # codon counting
+        base_codon_count = count_observed_codons(psm_df, cds_dict)
+        basepeptide_codon_count = pd.DataFrame.from_dict(base_codon_count, orient='index')
+        subs_codon_count = pd.DataFrame.from_dict(clt.Counter(psm_subs['codon']), orient='index')
+        total_codon_count = basepeptide_codon_count.join(subs_codon_count, lsuffix='base', rsuffix='substitution')
+        total_codon_count['error_rate'] = total_codon_count['0substitution'] / total_codon_count['0base']
+        total_codon_count = total_codon_count.reset_index()
+        total_codon_count.fillna(0, inplace=True)
+        total_codon_count.columns = CODON_COUNTS_TABLE_COLUMN_NAMES_LIST
+        psm_cc = total_codon_count.astype(CODON_COUNTS_TABLE_COLUMN_NAMES_DICT)
+        toc = time.perf_counter()
+        self.logger.info(f"The calculation of protein and peptide error rates finished in {toc - tic:0.4f} seconds.")
+
+        substitution_errors_file_name = f"{output_prefix}_substitution_errors"
+        codon_counts_file_name = f"{output_prefix}_codon_counts"
+        peptide_counts_file_name = f"{output_prefix}_peptide_counts"
+        csv_ext = '.csv'
+        psm_subs.to_csv(os.path.join(output_folder, f"{substitution_errors_file_name}{csv_ext}"))
+        psm_cc.to_csv(os.path.join(output_folder, f"{codon_counts_file_name}{csv_ext}"))
+        psm_pc.to_csv(os.path.join(output_folder, f"{peptide_counts_file_name}{csv_ext}"))
+
+        if args.generate_report:
+            self.logger.info("Report generation activated.")
+            list_of_raw_files: list[str] = self.list_raw_files(raw_file_folder_path)
+            tsv_files = self.list_tsv_files(open_search_output_path, list_of_raw_files)
+            psm_data = pd.DataFrame()
+            for tsv_file in tsv_files:
+                tmp_base = pd.read_csv(tsv_file, sep='\t', header=0, usecols=['protein', 'hyperscore'])
+                psm_data = pd.concat([psm_data, tmp_base])
+            self.generate_report(
+                output_folder,
+                output_prefix,
+                psm_cc,
+                codon_counts_file_name,
+                psm_pc,
+                peptide_counts_file_name,
+                psm_data,
+                raw_file_folder_path
+            )
+
+        toc_total = time.perf_counter()
+        self.logger.info(f"eTEL finished in {toc_total - tic_total:0.4f} seconds.")
+
+
+    @staticmethod
+    def list_raw_files(raw_file_folder_path: Path, raw_file_ext=".raw") -> list[str]:
+        return [item.name for item in raw_file_folder_path.iterdir() if item.is_file() and raw_file_ext in item.name]
+
+
+    @staticmethod
+    def list_tsv_files(open_search_output_path: Path, raw_files: list[str], raw_file_ext=".raw") -> list:
+        return [f"{open_search_output_path / item.replace(raw_file_ext, '.tsv')}" for item in raw_files]
+
+
+    def generate_report(
+            self,
+            etel_output_path,
+            output_prefix,
+            psm_codon_counts,
+            codon_counts_file_name,
+            psm_peptide_counts,
+            peptide_counts_file_name,
+            psm_data,
+            raw_file_folder_path: Path
+    ):
+        self.logger.info('Generating report...')
+        report_output_path = Path(etel_output_path) / "report"
+        report_output_path.mkdir(parents=True, exist_ok=True)
+        #
+        png_ext = '.png'
+        plot_codon_counts(
+            codon_counts=psm_codon_counts,
+            output_file_path=Path(report_output_path) / f"{codon_counts_file_name}{png_ext}"
+        )
+        plot_peptide_hist(
+            psm_peptide_counts,
+            output_file_path=Path(report_output_path) / f"{peptide_counts_file_name}{png_ext}"
+        )
+
+        plot_hyperscore_distribution(
+            psm_data=psm_data,
+            output_file_path=Path(report_output_path) / f"{output_prefix}_hyperscore_distribution{png_ext}"
+        )
+
+        peptides: list = extract_peptides(self.logger, raw_file_folder_path, Path(etel_output_path), output_prefix)
+        generate_substitution_report(self.logger, peptides, report_output_path, output_prefix)
+        self.logger.info("Report generation finished.")
+
+    def retain_subs_with_basepeptide(self, psm):
+        subs = psm.query('substitution != False and danger == False').copy()
+        base_peptide_df = psm.query('substitution == False and danger == False and zero_shift_peptide')
+        self.logger.info(f'Identified {base_peptide_df.shape[0]} base peptides.')
+
+        def is_in(x, base_df) -> bool:
+            return base_df.loc[(base_df["Protein"] == x.Protein) & (base_df["raw_file"] == x.raw_file) &
+                               (base_df["Protein Start"] < x.mod_loc_in_protein) &
+                               (base_df["Protein End"] > x.mod_loc_in_protein), :].shape[0] > 0
+
+        def get_avg_base_intensity(x, base_df) -> float:
+            """Calculates average base intensity over all peptides matching substitutions provided as x """
+            return base_df.loc[(base_df["Protein"] == x.Protein) & (base_df["raw_file"] == x.raw_file) &
+                               (base_df["Protein Start"] < x.mod_loc_in_protein) &
+                               (base_df["Protein End"] > x.mod_loc_in_protein), "Intensity"].mean()
+
+        subs['base_peptide_exists'] = subs.apply(lambda row: is_in(row, base_peptide_df), axis=1)
+        subs['avg_base_intensity'] = subs.apply(lambda row: get_avg_base_intensity(row, base_peptide_df), axis=1)
+        return subs.query('base_peptide_exists')
+
+
+if __name__ == "__main__":
+    instance = ETelRunner()
+    instance.run(sys.argv[1:])

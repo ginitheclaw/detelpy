@@ -1,5 +1,5 @@
 database_name = deTEL/tests/resources/s228c_orf_aa_decoys.fasta
-num_threads = 10
+num_threads = 1
 
 precursor_mass_lower = -135			# Lower bound of the precursor mass window.
 precursor_mass_upper = 135			# Upper bound of the precursor mass window.

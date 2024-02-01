@@ -83,20 +83,16 @@ optional_arguments = [
     OptionalArgument(
         args=["-v", "--verbose"],
         kwargs={
-            "required": False,
-            "help": "Turns on verbosity.",
-            "default": False,
-            "type": bool,
+            "action": 'store_true',
+            "default": False
         },
         gooey_kwargs={"gooey_options": item_default}
     ),
     OptionalArgument(
         args=["-iq", "--ionquant"],
         kwargs={
-            "required": False,
-            "help": "Turns on the switch to run the additional IonQuant step.",
-            "default": False,
-            "type": bool,
+            "action": 'store_true',
+            "default": False
         },
         gooey_kwargs={"gooey_options": item_default}
     ),

@@ -1,8 +1,12 @@
-from mpl_toolkits.axes_grid1.inset_locator import inset_axes
-from Bio import SeqIO, SeqUtils
-from scipy import stats
+import logging
+import sys
+from pathlib import Path
 
 import matplotlib
+from Bio import SeqIO, SeqUtils
+from mpl_toolkits.axes_grid1.inset_locator import inset_axes
+from scipy import stats
+
 matplotlib.use('Agg')
 
 import matplotlib.pyplot as plt
@@ -16,10 +20,19 @@ import re
 import argparse
 from jinja2 import Environment, FileSystemLoader
 
+ABSOLUTE_SCRIPT_PATH = Path(os.path.dirname(os.path.realpath(__file__)))
+
+ONE_TO_THREE: dict = {
+    'A': 'Ala', 'C': 'Cys', 'D': 'Asp', 'E': 'Glu', 'F': 'Phe',
+    'G': 'Gly', 'H': 'His', 'K': 'Lys', 'L': 'Leu', 'M': 'Met',
+    'N': 'Asn', 'P': 'Pro', 'Q': 'Gln', 'R': 'Arg', 'S': 'Ser',
+    'T': 'Thr', 'V': 'Val', 'W': 'Trp', 'Y': 'Tyr'
+}
+
 #### FUNCTION DEFINITIONS AND GLOBAL VARIABLES (probably shouldn't have global variables)
 aas = list('ACDEFGHIKLMNPQRSTVWY')
 aas = [SeqUtils.seq3(aa) for aa in aas]
-CODONTABLE = {'ATA': 'Ile', 'ATC': 'Ile', 'ATT': 'Ile', 'ATG': 'Met', 'ACA': 'Thr', 'ACC': 'Thr', 'ACG': 'Thr',
+CODON_TABLE = {'ATA': 'Ile', 'ATC': 'Ile', 'ATT': 'Ile', 'ATG': 'Met', 'ACA': 'Thr', 'ACC': 'Thr', 'ACG': 'Thr',
               'ACT': 'Thr', 'AAC': 'Asn', 'AAT': 'Asn', 'AAA': 'Lys', 'AAG': 'Lys', 'AGC': 'Ser', 'AGT': 'Ser',
               'AGA': 'Arg', 'AGG': 'Arg', 'CTA': 'Leu', 'CTC': 'Leu', 'CTG': 'Leu', 'CTT': 'Leu', 'CCA': 'Pro',
               'CCC': 'Pro', 'CCG': 'Pro', 'CCT': 'Pro', 'CAC': 'His', 'CAT': 'His', 'CAA': 'Gln', 'CAG': 'Gln',
@@ -66,9 +79,9 @@ def aa_limits(codon_list, ct):
     return cumsum
 
 
-def read_codon_proteome(filename):
+def read_codon_proteome(logger, filename):
+    logger.info("Reading codon proteome...")
     proteome = list(SeqIO.parse(filename, "fasta"))
-
     codonified_proteome = clt.defaultdict(list)
 
     for protein in proteome:
@@ -76,40 +89,48 @@ def read_codon_proteome(filename):
         codon_seq = [sequence[i: i+3] for i in range(0, len(sequence), 3)]
         codonified_proteome[protein.id] = codon_seq
 
+    logger.info("Finished reading codon proteome")
     return codonified_proteome
 
 
-def read_all_substitutions(folder, codon_proteome):
-    files = os.listdir(folder)
-    sub_files = sorted([os.path.join(folder, s) for s in files if 'errors' in s])
-    substitution = pd.DataFrame(None, columns=['protein', 'destination', 'origin', 'codon', 'position_in_protein',
+def read_all_substitutions(logger, folder: Path, codon_proteome):
+    logger.info("Reading substitutions...")
+    sub_error_files: list[str] = [f"{error_file}" for error_file in folder.iterdir() if
+                                      error_file.is_file() and 'substitution_errors' in error_file.name]
+    substitution = pd.DataFrame(None, columns=['Protein', 'destination', 'origin', 'codon', 'Localization_in_Protein', 'intensity_based_error_rate',
                                                'dataset'])
-    for sf in sub_files:
+    for sf in sub_error_files:
         tmp = pd.read_csv(sf, sep=',', header=0,
-                          usecols=['protein', 'destination', 'origin', 'codon', 'position_in_protein'])
+                          usecols=['Protein', 'destination', 'origin', 'codon', 'Localization_in_Protein', 'intensity_based_error_rate'])
         tmp['dataset'] = os.path.basename(sf).split('_')[0]
         substitution = pd.concat([substitution, tmp])
 
     substitution.dropna(axis=0, inplace=True)
-    substitution['length'] = substitution['protein'].map(lambda x: len(codon_proteome[x]))
+    substitution['length'] = substitution['Protein'].map(lambda x: len(codon_proteome[x]))
     substitution.query('length > 0', inplace=True)
-    substitution['fractional_pos_in_prot'] = (substitution['position_in_protein'] / substitution[
+    substitution['fractional_pos_in_prot'] = (substitution['Localization_in_Protein'] / substitution[
         'length']) * 100
+    substitution['log_intensity_based_error_rate'] = substitution['intensity_based_error_rate'].map(np.log10)
+    substitution.replace([np.inf, -np.inf], np.nan, inplace=True)
 
+    logger.info("Finished reading substitutions.")
     return substitution
 
 
-def read_peptide_counts(folder):
-    files = os.listdir(folder)
-    count_files = sorted([os.path.join(folder, s) for s in files if 'peptide_counts' in s])
-    pep_count = pd.DataFrame(None, columns=['error_peptide', 'errorfree_peptide', 'total_peptide', 'dataset'])
-    for cf in count_files:
+def read_peptide_counts(logger, folder: Path):
+    logger.info("Reading peptide counts...")
+    peptide_counts_files: list[str] = [f"{count_file}" for count_file in folder.iterdir() if count_file.is_file() and 'peptide_counts' in count_file.name]
+    pep_count = pd.DataFrame(None, columns=['Erroneous', 'Total_Error_Rate', 'Total', 'dataset'])
+    for cf in peptide_counts_files:
         pxd_id = list(filter(lambda x: re.search(r'PXD', x), re.split('_|/', cf)))[0]
-        tmp = pd.read_csv(cf, sep=',', header=0, index_col=0, usecols=['protein', 'error_peptide', 'errorfree_peptide',
-                                                                       'total_peptide'])
+        tmp = pd.read_csv(cf, sep=',', header=0, index_col=0, usecols=['Protein', 'Erroneous', 'Total_Error_Rate',
+                                                                       'Total'])
         tmp['dataset'] = pxd_id
+        tmp['errorfree_peptide'] = tmp.Total - tmp.Erroneous
         pep_count = pd.concat([pep_count, tmp])
 
+    logger.debug(f"pep_count: {pep_count}")
+    logger.info("Finished reading peptide counts.")
     return pep_count
 
 
@@ -135,49 +156,51 @@ def get_substitution_counts(subs_df):
     return aa_substitution_count, codon_substitution_count
 
 
-def read_substitutions_as_dict(folder, codon_proteome):
-    files = os.listdir(folder)
-    sub_files = sorted([os.path.join(folder, s) for s in files if 'errors' in s])
+def read_substitutions_as_dict(logger, folder: Path, codon_proteome):
+    logger.info("Converting substitutions to dictionary...")
+    sub_error_files: list[str] = sorted([f"{error_file}" for error_file in folder.iterdir() if
+                                  error_file.is_file() and 'substitution_errors' in error_file.name])
     substitution = {}
 
-    for sf in sub_files:
+    for sf in sub_error_files:
         pxd_id = list(filter(lambda x: re.search(r'PXD', x), re.split('_|/', sf)))[0]
-        tmp = pd.read_csv(sf, sep=',', header=0, usecols=['protein', 'destination', 'origin', 'codon',
-                                                          'position_in_protein'])
+        tmp = pd.read_csv(sf, sep=',', header=0, usecols=['Protein', 'destination', 'origin', 'codon',
+                                                          'Localization_in_Protein'])
         tmp.dropna(axis=0, inplace=True)
-        tmp['length'] = tmp['protein'].map(lambda x: len(codon_proteome[x]))
+        tmp['length'] = tmp['Protein'].map(lambda x: len(codon_proteome[x]))
         tmp.query('length > 0', inplace=True)
-        tmp['fractional_pos_in_prot'] = (tmp['position_in_protein'] / tmp['length']) * 100
-
+        tmp['fractional_pos_in_prot'] = (tmp['Localization_in_Protein'] / tmp['length']) * 100
         substitution[pxd_id] = tmp
 
+    logger.info("Dictionary conversation completed.")
     return substitution
 
 
-def read_codon_counts_as_dict(folder):
-    files = os.listdir(folder)
-    count_files = sorted([os.path.join(folder, s) for s in files if 'codon_counts' in s])
+def read_codon_counts_as_dict(logger, folder: Path):
+    logger.info("Converting codon counts to dictionary...")
+    count_files: list[str] = [f"{count_file}" for count_file in folder.iterdir() if
+                                  count_file.is_file() and 'codon_counts' in count_file.name]
     codon_counts = {}
     for cf in count_files:
         pxd_id = list(filter(lambda x: re.search(r'PXD', x), re.split('_|/', cf)))[0]
-        tmp = pd.read_csv(cf, sep=',', header=0, index_col=0, usecols=['Codon', 'total_count', 'error_count', 'detection_rate'])
-
+        tmp = pd.read_csv(cf, sep=',', header=0, index_col=0, usecols=['Codon', 'Base_count', 'Error_count', 'Detection_rate'])
         codon_counts[pxd_id] = tmp
 
+    logger.info("Finished dictionary conversation.")
     return codon_counts
 
 
 def get_all_codon_count(cc_dict, subs_dict):
     all_codon_counts = pd.DataFrame(None, columns=['total_count', 'error_count', 'detection_rate'])
-    for key in codon_count_dict.keys():
+    for key in cc_dict.keys():
         cc = cc_dict[key]
         sub = subs_dict[key].groupby('codon').count()
-        cc['subs'] = sub['protein']
+        cc['subs'] = sub['Protein']
         all_codon_counts = pd.concat([all_codon_counts, cc], axis=0)
 
     all_codon_counts['Codon'] = all_codon_counts.index
-    all_codon_counts['AA'] = all_codon_counts['Codon'].map(lambda x: CODONTABLE[x])
-    all_codon_counts['log_detection_rate'] = all_codon_counts['detection_rate'].map(np.log10)
+    all_codon_counts['AA'] = all_codon_counts['Codon'].map(lambda x: CODON_TABLE[x])
+    all_codon_counts['log_detection_rate'] = all_codon_counts['Detection_rate'].map(np.log10)
     all_codon_counts.replace([np.inf, -np.inf], np.nan, inplace=True)
     all_codon_counts.dropna(subset=["log_detection_rate"], inplace=True)
 
@@ -207,7 +230,7 @@ def plot_substitution_identified(all_substitutions, peptide_count, cutoff=0.5, s
     axs.axline(xy1=(min(x), slope * min(x) + intercept - cutoff), slope=slope, color='b', linestyle='--', alpha=0.3)
     axs.axline(xy1=(min(x), 1), slope=0, color='b', linestyle='--', alpha=0.3)
     fig.tight_layout()
-    plt.savefig(image_out_folder + '/global-1.png', format='png')
+    plt.savefig(out_folder + '/global-1.png', format='png')
 
     # For HongKee: This part is tricky, of course the function should only plot. I took this whole routine from my
     # filtering function which I use to filter my datasets, only keeping what I deem useful.
@@ -220,7 +243,8 @@ def plot_substitution_identified(all_substitutions, peptide_count, cutoff=0.5, s
             os.system(f'cp {substitution_folder}/{d}* filtered_folder')
 
 
-def plot_substitution_pos_hist(all_substitutions, out_folder=None):
+def plot_substitution_pos_hist(logger, all_substitutions, output_folder_path: Path, output_prefix: str):
+    logger.info("Generating position histogram...")
     fig, axs = plt.subplots(1, 1, figsize=(6, 5))
     # Ref: https://github.com/mwaskom/seaborn/issues/2652#issuecomment-916114304
     all_substitutions = all_substitutions.reset_index(drop=True)
@@ -228,10 +252,13 @@ def plot_substitution_pos_hist(all_substitutions, out_folder=None):
     g.set_xlabel('Percent Protein Length', fontweight='bold')
     g.set_ylabel('Detected Substitutions', fontweight='bold')
     fig.tight_layout()
-    plt.savefig(image_out_folder + '/global-2.png', format='png')
+    output_file_p: Path = output_folder_path / f"{output_prefix}_position_hist.png"
+    plt.savefig(f'{output_file_p}', format='png')
+    logger.info("Finished position histogram generation.")
 
 
-def plot_heatmap(count_array, aabounds=None, colmap="bwr", log=False, include_total=False, out_folder=None):
+def plot_heatmap(logger, count_array, output_folder_path: Path, output_prefix: str, aabounds=None, colmap: str ="bwr", log: bool=False, include_total=False):
+    logger.info("Generating heat map...")
     if include_total:
         columns = list(count_array.columns) + ["Total"]
     else:
@@ -295,7 +322,6 @@ def plot_heatmap(count_array, aabounds=None, colmap="bwr", log=False, include_to
 
     if aabounds is not None:
         ax.hlines(aabounds, *ax.get_xlim(), color='k')
-
         # second y-axis with AA labels
         ax1 = ax.twinx()
         ax1.set_ylim(ax.get_ylim())
@@ -303,36 +329,42 @@ def plot_heatmap(count_array, aabounds=None, colmap="bwr", log=False, include_to
         y2_tick_pos = [ax.get_ylim()[1]] + aabounds + [ax.get_ylim()[0]]
         y2_tick_pos = [sum(y2_tick_pos[i:i + 2]) / 2 for i in range(len(y2_tick_pos) - 2 + 1)]
 
-        y2lab = unique([CODONTABLE[c] for c in codons])
+        y2lab = unique([CODON_TABLE[c] for c in codons])
         ax1.set_yticks(y2_tick_pos)
         ax1.set_yticklabels(y2lab, weight='bold', rotation=0)
-
         ax1.tick_params(top=False, bottom=True, labeltop=False, labelbottom=True)
-
-
         ax1.autoscale(False)
 
     ax.autoscale(False)
 
     # Rotate the tick labels and set their alignment.
     plt.setp(ax.get_xticklabels(), rotation=90, ha="center", va="top", rotation_mode="default")
-    plt.savefig(image_out_folder + '/global-3.png', format='png')
+    output_file_p: Path = output_folder_path / f"{output_prefix}_heatmap.png"
+    plt.savefig(f"{output_file_p}", format='png')
+    logger.info("Finished heat map generation.")
 
 
-def plot_detection_rate(all_codon_counts, codons_by_aa, aabounds, out_folder=None):
+def plot_detection_rate(logger, output_folder: Path, output_prefix: str, all_codon_counts, all_substitutions, codons_by_aa, aabounds):
+    """This is the boxplot"""
+    logger.info("Plotting detection rate...")
     fig, ax = plt.subplots(1, 1, figsize=(6.5, 12))
     col1 = '#a6cee3'
     col2 = '#b2df8a'
     palette = {'Ala': col1, 'Cys': col2, 'Asp': col1, 'Glu': col2, 'Phe': col1, 'Gly': col2, 'His': col1, 'Ile': col2,
                'Lys': col1, 'Leu': col2, 'Met': col1, 'Asn': col2, 'Pro': col1, 'Gln': col2, 'Arg': col1, 'Ser': col2,
                'Thr': col1, 'Val': col2, 'Trp': col1, 'Tyr': col2}
+    all_substitutions['AA'] = all_substitutions.origin.map(lambda x: ONE_TO_THREE[x])
+    slim_substitutions = all_substitutions.dropna(subset=["log_intensity_based_error_rate"], how="all")
+    slim_substitutions.codon = slim_substitutions.codon.map(lambda x: x.replace('T', 'U'))
     all_codon_counts.Codon = all_codon_counts.Codon.map(lambda x: x.replace('T', 'U'))
     codons = codons_by_aa
     codons_by_aa = [c.replace('T', 'U') for c in codons_by_aa]
-    g = sns.boxplot(ax=ax, y="Codon", x="log_detection_rate", data=all_codon_counts, saturation=1,
-                    order=codons_by_aa, hue='AA', dodge=False, fliersize=0, palette=palette)#'Set3')
-    g = sns.stripplot(ax=ax, y="Codon", x="log_detection_rate", data=all_codon_counts, color='0.25',
-                      order=codons_by_aa, alpha=0.1)
+    g = sns.boxplot(ax=ax, y="codon", x="log_intensity_based_error_rate", data=slim_substitutions, saturation=1,
+                    order=codons_by_aa, hue='AA', dodge=False, fliersize=0, palette=palette)
+    g = sns.stripplot(ax=ax, y="codon", x="log_intensity_based_error_rate", data=slim_substitutions, color='0.25',
+                      order=codons_by_aa, alpha=0.7)
+    g = sns.stripplot(ax=ax, y="Codon", x="log_detection_rate", data=all_codon_counts, color='r',
+                      order=codons_by_aa, alpha=0.5)
     g.set_xlabel('log$_{10}$[Error Detection Rate]', fontweight='bold')
     g.set_ylabel('Codon', fontweight='bold')
     plt.legend([], [], frameon=False)
@@ -346,7 +378,7 @@ def plot_detection_rate(all_codon_counts, codons_by_aa, aabounds, out_folder=Non
         y2_tick_pos = [ax.get_ylim()[1]] + aabounds + [ax.get_ylim()[0]]
         y2_tick_pos = [sum(y2_tick_pos[i:i + 2]) / 2 for i in range(len(y2_tick_pos) - 2 + 1)]
 
-        y2lab = unique([CODONTABLE[c] for c in codons])
+        y2lab = unique([CODON_TABLE[c] for c in codons])
         ax1.set_yticks(y2_tick_pos)
         ax1.set_yticklabels(y2lab, weight='bold', rotation=0)
 
@@ -355,7 +387,10 @@ def plot_detection_rate(all_codon_counts, codons_by_aa, aabounds, out_folder=Non
     ax.autoscale(False)
 
     fig.tight_layout()
-    plt.savefig(image_out_folder + '/global-4.png', format='png')
+    output_file_path: Path = output_folder / f"{output_prefix}_detection_rate_plot.png"
+    plt.savefig(f"{output_file_path}", format='png')
+    logger.info("Finished plotting detection rate.")
+
 
 def plot_substitutions_detected(subs_dict, out_folder=None):
     fig, ax = plt.subplots(1, 1, figsize=(6.5, 5))
@@ -364,69 +399,84 @@ def plot_substitutions_detected(subs_dict, out_folder=None):
     g.set_ylabel('Datasets', fontweight='bold')
     g.set_xlabel('Detected Substitutions', fontweight='bold')
     fig.tight_layout()
-    plt.savefig(image_out_folder + '/global-5.png', format='png')
-
-parser = argparse.ArgumentParser()
-parser.add_argument("-c", dest="cds_file", required=True,
-                    help="cds filename", metavar="FILE")
-parser.add_argument("-s", dest="substitution_folder", required=True,
-                    help="substitution folder", metavar="FILE")
-
-args = parser.parse_args()
-
-print("\n\n\n")
-print("--------------------------------------------------------------------")
-print(f"cds_file: {args.cds_file}")
-print(f"substitution_folder: {args.substitution_folder}")
+    plt.savefig(out_folder + '/global-5.png', format='png')
 
 
-#### FILENAMES AND STUFF
-# substitution_folder = 'yeast_results_ionquant'
-# cds_filename = '../fasta/s228c_orf_cds.fasta'
-cds_filename = args.cds_file
-substitution_folder = args.substitution_folder
-out_folder = os.path.join(args.substitution_folder, 'report')
-image_out_folder = os.path.join(out_folder, "images/global")
+def parse_args(args):
+    """Parse and retrieve input arguments."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-c", dest="cds_file", required=True,
+                        help="cds filename", metavar="FILE")
+    parser.add_argument("-s", dest="substitution_folder", required=True,
+                        help="substitution folder", metavar="FILE")
+    return parser.parse_args(args), parser
 
-os.makedirs(image_out_folder, exist_ok=True)
 
-peptide_count = read_peptide_counts(substitution_folder)
-codon_prot = read_codon_proteome(cds_filename)
-all_substitutions = read_all_substitutions(substitution_folder, codon_prot)
-codon_count_dict = read_codon_counts_as_dict(substitution_folder)
-substitution_dict = read_substitutions_as_dict(substitution_folder, codon_prot)
+def init_logger(log_level):
+    logger = logging.getLogger("detelpy.eTEL")
+    file_handler = logging.StreamHandler()
+    formatter = logging.Formatter("%(asctime)s:%(name)s:%(levelname)s: %(message)s")
+    file_handler.setFormatter(formatter)
+    logger.addHandler(file_handler)
+    logger.setLevel(log_level)
+    return logger
 
-# plots require that all datasets have been processed
-plot_substitution_identified(all_substitutions, peptide_count, cutoff=0.5, out_folder=out_folder)
-plot_substitution_pos_hist(all_substitutions, out_folder=out_folder)
 
-aa_sub_matrix, codon_sub_matrix = get_substitution_counts(all_substitutions)
-aabounds = aa_limits(list(codon_sub_matrix.index), CODONTABLE)
-plot_heatmap(codon_sub_matrix, aabounds=aabounds, colmap="Reds", log=True, include_total=False, out_folder=out_folder)
+def main(args):
+    logger = init_logger(logging.INFO)
+    args, parser = parse_args(args)
+    cds_filename = args.cds_file
+    substitution_folder = args.substitution_folder
+    generate_global_report(
+        logger,
+        substitution_folder,
+        cds_filename,
+    )
 
-all_cc = get_all_codon_count(codon_count_dict, substitution_dict)
-codons_by_aa = get_codons_by_aa()
-plot_detection_rate(all_cc, codons_by_aa, aabounds, out_folder=out_folder)
 
-plot_substitutions_detected(substitution_dict, out_folder=out_folder)
+if __name__ == "__main__":
+    main(sys.argv[1:])
 
-### HTML Report
-lines = []
-with open(out_folder + '/report_items.txt') as f:
-    lines = f.readlines()
 
-rawfiles = []
-for line in lines:
-    rawfiles.append({'name': line.rstrip("\n")})
+def generate_global_report(logger, substitution_folder: str, cds_file_path: str, pxd_id: str= "report"):
+    logger.info("Generating global report...")
+    logger.info(f"cds_file: {cds_file_path}")
+    logger.info(f"substitution_folder: {substitution_folder}")
+    substitution_folder_p: Path = Path(substitution_folder)
+    out_folder: Path = substitution_folder_p / "report"
 
-# HTML Template creation
-file_loader = FileSystemLoader('/workflow/templates')
-env = Environment(loader=file_loader)
-template = env.get_template('report.html')
-output = template.render(pxds=rawfiles)
+    codon_prot = read_codon_proteome(logger, cds_file_path)
+    all_substitutions = read_all_substitutions(logger, substitution_folder_p, codon_prot)
+    codon_count_dict = read_codon_counts_as_dict(logger, substitution_folder_p)
+    substitution_dict = read_substitutions_as_dict(logger, substitution_folder_p, codon_prot)
 
-# Create results HTML file
-html_file = open(out_folder + '/index.html', 'w')
-html_file.write(output)
-html_file.close()
+    plot_substitution_pos_hist(logger, all_substitutions, out_folder, pxd_id)
 
+    aa_sub_matrix, codon_sub_matrix = get_substitution_counts(all_substitutions)
+    aabounds = aa_limits(list(codon_sub_matrix.index), CODON_TABLE)
+    plot_heatmap(
+        logger,
+        codon_sub_matrix,
+        out_folder,
+        pxd_id,
+        aabounds=aabounds,
+        colmap="Reds",
+        log=True,
+        include_total=False
+    )
+
+    all_cc = get_all_codon_count(codon_count_dict, substitution_dict)
+    codons_by_aa = get_codons_by_aa()
+    plot_detection_rate(logger, out_folder, pxd_id, all_cc, all_substitutions, codons_by_aa, aabounds)
+
+    # HTML Template creation
+    file_loader = FileSystemLoader(ABSOLUTE_SCRIPT_PATH / 'templates')
+    env = Environment(loader=file_loader)
+    template = env.get_template('report.html')
+    output = template.render(pxds=[{'name': pxd_id.rstrip("\n")}])
+
+    # Create results HTML file
+    index_html_file_path: Path = out_folder / f"{pxd_id}_index.html"
+    html_file = open(f"{index_html_file_path}", 'w')
+    html_file.write(output)
+    html_file.close()

@@ -2,17 +2,41 @@ default:
   tags:
     - ubuntu-docker
 
-build-and-test-job:
-  stage: build
-  image: python:3.8.18-slim-bullseye
+stages:
+    - "verify"
+
+.verify:
   before_script:
     - python --version ; pip --version  # For debugging
     - apt-get update && apt-get -qy install build-essential libgtk-3-dev libpulse-dev
     - python -m venv "build_env"
     - source build_env/bin/activate
     - python -m pip install --upgrade pip
-    - 'pip install https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-22.04/wxPython-4.2.1-cp38-cp38-linux_x86_64.whl'
+    - export PYTHON_VERSION=$(python --version)
+    - |
+      if [[ "$PYTHON_VERSION" == "Python 3.9.18" ]]; then
+        pip install https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-22.04/wxPython-4.2.1-cp39-cp39-linux_x86_64.whl
+      elif [[ "$PYTHON_VERSION" == "Python 3.10.13" ]]; then
+        pip install https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-22.04/wxPython-4.2.1-cp310-cp310-linux_x86_64.whl
+      elif [[ "$PYTHON_VERSION" == "Python 3.11.7" ]]; then
+        pip install https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-22.04/wxPython-4.2.1-cp311-cp311-linux_x86_64.whl
+      fi
     - python -m pip install .
     - python -m pip install pytest==7.4.3 pytest-mock==3.12.0
   script:
     - python -m pytest
+
+verify-3.9:
+    extends: ".verify"
+    stage: "verify"
+    image: "python:3.9.18-slim-bullseye"
+
+verify-3.10:
+    extends: ".verify"
+    stage: "verify"
+    image: "python:3.10.13-slim-bullseye"
+
+verify-3.11:
+    extends: ".verify"
+    stage: "verify"
+    image: "python:3.11.7-slim-bullseye"
