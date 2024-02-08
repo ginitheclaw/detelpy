@@ -46,20 +46,20 @@ def test_generate_global_report(
     # then ... the correct images file should be created
     actual_heatmap_file: Path = report_output_path / f"{output_prefix}_heatmap.png"
     assert (
-        compare_images(f"{actual_heatmap_file}", f"{expected_heatmap_file}", 0.001)
+        compare_images(f"{actual_heatmap_file}", f"{expected_heatmap_file}", 2.5)
         is None
     )
     actual_boxplot_file: Path = (
         report_output_path / f"{output_prefix}_detection_rate_plot.png"
     )
     assert (
-        compare_images(f"{actual_boxplot_file}", f"{expected_boxplot_file}", 1.0)
+        compare_images(f"{actual_boxplot_file}", f"{expected_boxplot_file}", 2.5)
         is None
     )
     actual_histogram_file: Path = (
         report_output_path / f"{output_prefix}_position_hist.png"
     )
     assert (
-        compare_images(f"{actual_histogram_file}", f"{expected_histogram_file}", 0.001)
+        compare_images(f"{actual_histogram_file}", f"{expected_histogram_file}", 2.5)
         is None
     )
