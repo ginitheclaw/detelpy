@@ -1,11 +1,29 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <title>Substitution Report - {{raw_folder}}</title>
+  <title>Dataset report for {{raw_folder}}</title>
   <style>
+      @import url("https://fonts.googleapis.com/css2?family=Literata");
+
       .error {
           color: red;
       }
+
+      * {
+            font-family: "sans-serif";
+        }
+
+        .toc-list, .toc-list ol {
+          list-style-type: none;
+        }
+
+        .toc-list {
+          padding: 0;
+        }
+
+        .toc-list ol {
+          padding-inline-start: 2ch;
+        }
   </style>
   <script type="text/javascript" src="https://cdn.jsdelivr.net/npm//vega@5"></script>
   <script type="text/javascript" src="https://cdn.jsdelivr.net/npm//vega-lite@4.17.0"></script>
@@ -15,12 +33,42 @@
 
 {# Raw folder #}
 
-<h1>{{raw_folder}}</h1>
+<h1>Dataset report for PXD018591</h1>
 
+<h2>Contents</h2>
+<ol class="toc-list" role="list">
+    <li>
+        <a href="#global_plots">
+            <span class="title">Global Plots</span>
+        </a>
+        <ol role="list">
+      <!-- subsection items -->
+        </ol>
+    </li>
+    <li>
+        <a href="#peptide_spectra">
+            <span class="title">Peptide Spectra</span>
+        </a>
+    </li>
+</ol>
+
+<h1 id="global_plots">Global Plots</h1>
+
+{% for item in pxds %}
+<img src="{{item.name}}_position_hist.png"/>
+    <hr>
+<img src="{{item.name}}_heatmap.png"/>
+    <hr>
+<img src="{{item.name}}_detection_rate_plot.png"/>
+{% endfor %}
+
+<hr>
+
+<h1 id="peptide_spectra">Peptide Spectra</h1>
 
 {# DataSet #}
 
-<h1>Scan Number (Peptide Sequence)</h1>
+<h2>Scan Number (Peptide Sequence)</h2>
 <ul id="navigation">
   {% for item in peptides %}
   <li><a href="#{{item.outputFile}}">{{item.rawfile_name}}.raw/#{{item.scanNo}} ({{item.peptide}})</a></li>
