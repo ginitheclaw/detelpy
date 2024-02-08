@@ -22,9 +22,10 @@ stages:
         pip install https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-22.04/wxPython-4.2.1-cp311-cp311-linux_x86_64.whl
       fi
     - python -m pip install .
-    - python -m pip install pytest==7.4.3 pytest-mock==3.12.0
+    - python -m pip install pytest==7.4.3 pytest-mock==3.12.0 pytest-cov==4.1.0
   script:
-    - python -m pytest
+    - python -m pytest --cov=deTEL --cov-report=xml:codecov-output/coverage.xml
+    - coverage report --show-missing
 
 verify-3.9:
     extends: ".verify"

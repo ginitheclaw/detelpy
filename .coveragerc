@@ -1,0 +1,17 @@
+# .coveragerc to control coverage.py
+[run]
+branch = True
+omit =
+    # omit pre-compiled files
+    binaries/*
+    build/*
+    # omit individual files
+    deTEL/tests/conftest.py
+    # omit test folders
+    */tests/*
+
+[report]
+fail_under = 5.0
+
+[XML]
+output = codecov-output/coverage.xml
