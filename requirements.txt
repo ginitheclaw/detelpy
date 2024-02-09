@@ -5,9 +5,13 @@ pytest-cov
 pytest-pythonpath
 numpy
 pandas
+pathlib
 numba
+scipy
+seaborn
 tqdm
 Bio
+biopython
 Jinja2~=3.1.3
 ms_deisotope~=0.0.53
 brain-isotopic-distribution~=1.5.16
