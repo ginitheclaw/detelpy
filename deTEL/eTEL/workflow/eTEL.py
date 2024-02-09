@@ -586,7 +586,11 @@ class ETelRunner(object):
         if args.generate_report:
             logger.info("Report generation activated.")
             list_of_raw_files: list[str] = self.list_raw_files(raw_file_folder_path)
+            if len(list_of_raw_files) == 0:
+                raise FileNotFoundError(f"Could not find any RAW input files under: {raw_file_folder_path}")
             tsv_files = self.list_tsv_files(open_search_output_path, list_of_raw_files)
+            if len(tsv_files) == 0:
+                raise FileNotFoundError(f"Could not find any TSV RAW output files under: {raw_file_folder_path}")
             psm_data = pd.DataFrame()
             for tsv_file in tsv_files:
                 tmp_base = pd.read_csv(
