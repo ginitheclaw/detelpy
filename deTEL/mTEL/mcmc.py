@@ -175,7 +175,7 @@ class MCMC:
 
         return reordered_data
 
-    def run(self, samples, thinning, burnin, ic_alpha, ic_beta, data):
+    def run(self, samples, thinning, burnin, ic_alpha, ic_beta, data, logger):
         data = self.prepare_dataset(data)
 
         iterations = (samples + burnin) * thinning
@@ -186,7 +186,7 @@ class MCMC:
         c_beta = self.model.format_wobble_penalties(self.c_beta)
         p = self.model.calculate_all_substitution_probabilities(np.exp(self.c_alpha), c_beta, combine_ile_leu=True)
         self.current_log_likelihood = self.log_likelihood(data, p)
-        print('Initial log(likelihood): {}\n'.format(self.current_log_likelihood))
+        logger.info('Initial log(likelihood): {}\n'.format(self.current_log_likelihood))
 
         f = None
         if not sys.stdin.isatty():
@@ -223,4 +223,4 @@ class MCMC:
             if f and i % 12 == 0:
                 print(end ='\n', flush=True)
 
-        print('Final log(likelihood): {}\n'.format(self.current_log_likelihood))
+        logger.info('Final log(likelihood): {}\n'.format(self.current_log_likelihood))

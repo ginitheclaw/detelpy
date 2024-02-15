@@ -1,3 +1,5 @@
+import logging
+import sys
 from random import choices
 from datetime import date
 from pathlib import Path
@@ -11,6 +13,8 @@ import os
 from . import mtem
 from . import mcmc
 from .data import DataSet
+
+logger = logging.getLogger(__name__)
 
 
 def is_valid_file(p, arg):
@@ -28,46 +32,28 @@ def prep_folder(arg):
 
 
 def run(args):
-    parser = argparse.ArgumentParser()
-    parser.add_argument("-f", dest="all_files", required=True, help="Folder with codon_count and error files",
-                        metavar="FILE", type=lambda x: is_valid_file(parser, x))
-    parser.add_argument("-r", dest="trna_count", required=True, help="tRNA count file", metavar="FILE",
-                        type=lambda x: is_valid_file(parser, x))
-    parser.add_argument("-o", dest="output_folder", required=True, help="Output folder", metavar="FILE",
-                        type=lambda x: prep_folder(x))
-    parser.add_argument("-s", dest="samples", required=True, type=int, help="Number of samples")
-    parser.add_argument("-p", dest="post_samples", required=True, type=int, help="Posterior samples")
-    parser.add_argument("-c", dest="cell_vol", required=False, help="Cell Volume", type=float, default=4.2e-17)
-    parser.add_argument("-t", dest="thinning", required=False, help="Thinning", type=int, default=10)
-    parser.add_argument("-b", dest="burnin", required=False, help="Burn-in", type=int, default=100)
-    parser.add_argument("-nb", dest="num_bootsrap", required=False, help="Number of subsamples performed", type=int,
-                        default=-1)
-    parser.add_argument("-os", dest="out_suffix", required=False, help="suffix added to output files (default: date)",
-                        type=str, default="")
-    parser.add_argument("-a", dest="aggregate", required=False, type=str, default="n",
-                        help="aggregate all datasets by summation (y,n) Default: No (n)")
-
-    args = parser.parse_args(args)
+    init_logger(logging.INFO)
+    args, parser = parse_args(args)
 
     out_suffix = args.out_suffix
     if out_suffix == "":
         out_suffix = str(date.today())
 
     aggregate = False if args.aggregate == 'n' else 'True'
-    print("\n\n\n")
-    print("--------------------------------------------------------------------")
-    print(f"Folder with codon_count and error files: {args.all_files}")
-    print(f"Aggregate datasets: {aggregate}")
-    print(f"tRNA count file: {args.trna_count}")
-    print(f"Output folder: {args.output_folder}")
-    print(f"Suffix: {out_suffix}")
-    print(f"Number of samples: {args.samples}")
-    print(f"Posterior samples: {args.post_samples}")
-    print(f"Cell Volume: {args.cell_vol}")
-    print(f"Thinning: {args.thinning}")
-    print(f"Burn-in: {args.burnin}")
-    print(f"Number of bootstraps: {args.num_bootsrap}")
-    print("--------------------------------------------------------------------")
+    logger.info("Running mTEL...")
+    logger.info("---Program settings start-------------------------------------------")
+    logger.info(f"Folder with codon_count and error files: {args.all_files}")
+    logger.info(f"Aggregate datasets: {aggregate}")
+    logger.info(f"tRNA count file: {args.trna_count}")
+    logger.info(f"Output folder: {args.output_folder}")
+    logger.info(f"Suffix: {out_suffix}")
+    logger.info(f"Number of samples: {args.samples}")
+    logger.info(f"Posterior samples: {args.post_samples}")
+    logger.info(f"Cell Volume: {args.cell_vol}")
+    logger.info(f"Thinning: {args.thinning}")
+    logger.info(f"Burn-in: {args.burnin}")
+    logger.info(f"Number of bootstraps: {args.num_bootsrap}")
+    logger.info("---Program settings end-------------------------------------------")
 
     Path(args.output_folder).mkdir(parents=True, exist_ok=True)
 
@@ -86,7 +72,7 @@ def run(args):
         dataset = DataSet(substitution_file=sub, count_file=cc)
         data_list[i] = dataset
         i = i + 1
-    print(f"\tFound {len(data_list)} datasets")
+    logger.info(f"\tFound {len(data_list)} datasets")
 
     if aggregate:
         data = data_list[0]
@@ -105,7 +91,7 @@ def run(args):
         wobble_means_df = pd.DataFrame(0, columns=model.WC_NUC_PAIRS, index=range(args.num_bootsrap))
         for k in range(args.num_bootsrap):
             bootstrapped_data = choices(data_list, k=len(data_list))
-            print(f"\tPerforming Bootstrap {k + 1}/{args.num_bootsrap}")
+            logger.info(f"\tPerforming Bootstrap {k + 1}/{args.num_bootsrap}")
             fitting.run(int(args.samples), int(args.thinning), int(args.burnin), ic_pp, ic_wp, bootstrapped_data)
 
             log_lik_trace = fitting.likelihood_trace()
@@ -124,7 +110,7 @@ def run(args):
         wobble_means_df.to_csv(os.path.join(args.output_folder, f"wobble_bootstrap_{out_suffix}.csv"))
 
     else:
-        fitting.run(int(args.samples), int(args.thinning), int(args.burnin), ic_pp, ic_wp, data_list)
+        fitting.run(int(args.samples), int(args.thinning), int(args.burnin), ic_pp, ic_wp, data_list, logger)
         hist_bins = np.max([int(int(args.post_samples) / 20), 10])
 
         # TODO: this part is a flipping mess. Needs cleanup
@@ -142,7 +128,7 @@ def run(args):
         plt.savefig(os.path.join(args.output_folder, f"position_{out_suffix}.png"))
         plt.close()
         ppp_mean = np.mean(ppp, axis=0)
-        print(ppp_mean)
+        logger.info(f"ppp_mean dataframe: {ppp_mean}")
         ppp_mean.to_csv(os.path.join(args.output_folder, f"position_{out_suffix}.csv"))
 
         # save wobble information
@@ -161,7 +147,8 @@ def run(args):
         plt.close()
         wpp_mean = np.mean(wpp, axis=0)
         wpp_mean.to_csv(os.path.join(args.output_folder, f"wobble_{out_suffix}.csv"))
-        print(wpp_mean)
+        logger.info(logger.info(f"wpp_mean dataframe: {wpp_mean}"))
+
 
         # save likelihood information
         log_lik_trace = fitting.likelihood_trace()
@@ -183,4 +170,41 @@ def run(args):
         for codon in model.CODONS:
             df[codon] = model.calculate_detection_parameter(model.CODONS, codon, ppp_mean, wp)
         df.to_csv(os.path.join(args.output_folder, f"fitted_energies_{out_suffix}.csv"))
+        logger.info("mTEL finished successfully.")
 
+
+def parse_args(args):
+    """Parse and retrieve input arguments."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-f", dest="all_files", required=True, help="Folder with codon_count and error files",
+                        metavar="FILE", type=lambda x: is_valid_file(parser, x))
+    parser.add_argument("-r", dest="trna_count", required=True, help="tRNA count file", metavar="FILE",
+                        type=lambda x: is_valid_file(parser, x))
+    parser.add_argument("-o", dest="output_folder", required=True, help="Output folder", metavar="FILE",
+                        type=lambda x: prep_folder(x))
+    parser.add_argument("-s", dest="samples", required=True, type=int, help="Number of samples")
+    parser.add_argument("-p", dest="post_samples", required=True, type=int, help="Posterior samples")
+    parser.add_argument("-c", dest="cell_vol", required=False, help="Cell Volume", type=float, default=4.2e-17)
+    parser.add_argument("-t", dest="thinning", required=False, help="Thinning", type=int, default=10)
+    parser.add_argument("-b", dest="burnin", required=False, help="Burn-in", type=int, default=100)
+    parser.add_argument("-nb", dest="num_bootsrap", required=False, help="Number of subsamples performed", type=int,
+                        default=-1)
+    parser.add_argument("-os", dest="out_suffix", required=False, help="suffix added to output files (default: date)",
+                        type=str, default="")
+    parser.add_argument("-a", dest="aggregate", required=False, type=str, default="n",
+                        help="aggregate all datasets by summation (y,n) Default: No (n)")
+
+    return parser.parse_args(args), parser
+
+
+def init_logger(log_level, file_handler=None):
+    if not file_handler:
+        file_handler = logging.StreamHandler()
+        formatter = logging.Formatter("%(asctime)s:%(name)s:%(levelname)s: %(message)s")
+        file_handler.setFormatter(formatter)
+    logger.addHandler(file_handler)
+    logger.setLevel(log_level)
+
+
+if __name__ == "__main__":
+    run(sys.argv[1:])
