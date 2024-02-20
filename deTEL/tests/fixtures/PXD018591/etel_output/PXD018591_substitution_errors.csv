@@ -1,4 +1,4 @@
-Spectrum,Protein,Peptide,Rawfile,Modified_Peptide,Prev_AA,Next_AA,Charge,Retention,Calculated_Peptide_Mass,PeptideProphet_Probability,Delta_Mass,Protein_Start,Protein_End,Localization_in_Protein,codon,origin,destination,substitution,near_cognate,Intensity,avg_base_intensity,intensity_based_error_rate
+spectrum,protein,peptide,raw_file,modified_peptide,prev_aa,next_aa,charge,retention,calculated_peptide_mass,peptide_prophet_probability,delta_mass,protein_start,protein_end,localization_in_protein,codon,origin,destination,substitution,near_cognate,intensity,avg_base_intensity,intensity_based_error_rate
 Th-St_Gelbande01.08114.08114.3,YOR090C,LHDREESHFVNR,Th-St_Gelbande01,LHDrEESHFVNR,K,G,3,826.4302,1537.7385,1.0,-55.0528,136,147,139,AGA,R,T,R to T,True,0.0,22835903.7625,0.0
 Th-St_Gelbande01.08296.08296.3,YOR090C,LHDREESHFVNR,Th-St_Gelbande01,LHDREEShFVNR,K,G,3,844.7934,1537.7385,0.9988,-22.0295,136,147,143,CAT,H,D,H to D,True,0.0,22835903.7625,0.0
 Th-St_Gelbande01.08408.08408.3,YOR090C,LHDREESHFVNR,Th-St_Gelbande01,LHDREEShFVNR,K,G,3,855.9284,1537.7385,0.9706,-22.0295,136,147,143,CAT,H,D,H to D,True,0.0,22835903.7625,0.0

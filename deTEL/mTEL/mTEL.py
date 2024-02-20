@@ -147,7 +147,7 @@ def run(args):
         plt.close()
         wpp_mean = np.mean(wpp, axis=0)
         wpp_mean.to_csv(os.path.join(args.output_folder, f"wobble_{out_suffix}.csv"))
-        logger.info(logger.info(f"wpp_mean dataframe: {wpp_mean}"))
+        logger.info(f"wpp_mean dataframe: {wpp_mean}")
 
 
         # save likelihood information

@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 from matplotlib.testing.compare import compare_images
 
+from deTEL.eTEL import CsvFileOutputColumnNames
 from deTEL.eTEL.workflow.global_report import (
     get_all_codon_count,
     get_substitution_counts,
@@ -44,9 +45,9 @@ def test_read_codon_proteome(tmp_path, input_cds_file):
     "substitutions_folder_p, expected_result",
     [
         (
-            Path("deTEL/eTEL/tests/resources"),
+            Path("deTEL/tests/fixtures/PXD018591/etel_output"),
             {
-                "Protein": {
+                CsvFileOutputColumnNames.PROTEIN: {
                     0: "YOR090C",
                     1: "YOR090C",
                     2: "YOR090C",
@@ -98,7 +99,7 @@ def test_read_codon_proteome(tmp_path, input_cds_file):
                     9: "ATG",
                     10: "ATG",
                 },
-                "Localization_in_Protein": {
+                CsvFileOutputColumnNames.LOCALIZATION_IN_PROTEIN: {
                     0: 139,
                     1: 143,
                     2: 143,
@@ -200,7 +201,7 @@ def test_read_all_substitutions(
     "substitutions_folder_p, expected_result",
     [
         (
-            Path("deTEL/eTEL/tests/resources"),
+            Path("deTEL/tests/fixtures/PXD018591/etel_output"),
             {
                 "index": [
                     "GAT",
@@ -264,7 +265,11 @@ def test_read_all_substitutions(
                     "CGC",
                     "TGT",
                 ],
-                "columns": ["Base_count", "Error_count", "Detection_rate"],
+                "columns": [
+                    CsvFileOutputColumnNames.BASE_COUNT,
+                    CsvFileOutputColumnNames.ERROR_COUNT,
+                    CsvFileOutputColumnNames.DETECTION_RATE,
+                ],
                 "data": [
                     [1056, 0, 0.0],
                     [456, 0, 0.0],
@@ -327,7 +332,7 @@ def test_read_all_substitutions(
                     [8, 0, 0.0],
                     [9, 0, 0.0],
                 ],
-                "index_names": ["Codon"],
+                "index_names": [CsvFileOutputColumnNames.CODON],
                 "column_names": [None],
             },
         )
@@ -354,12 +359,12 @@ def test_read_codon_counts_as_dict(substitutions_folder_p, expected_result):
     "substitutions_folder_p, expected_result",
     [
         (
-            Path("deTEL/eTEL/tests/resources"),
+            Path("deTEL/tests/fixtures/PXD018591/etel_output"),
             {
                 "index": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
                 "columns": [
-                    "Protein",
-                    "Localization_in_Protein",
+                    CsvFileOutputColumnNames.PROTEIN,
+                    CsvFileOutputColumnNames.LOCALIZATION_IN_PROTEIN,
                     "codon",
                     "origin",
                     "destination",
@@ -874,25 +879,21 @@ def test_plot_heatmap(
         {
             "index": ["AGA", "CAT", "ATG"],
             "columns": [
-                "total_count",
-                "error_count",
-                "detection_rate",
-                "Base_count",
-                "Error_count",
-                "Detection_rate",
+                CsvFileOutputColumnNames.TOTAL_COUNT,
+                CsvFileOutputColumnNames.ERROR_COUNT,
+                CsvFileOutputColumnNames.DETECTION_RATE,
+                CsvFileOutputColumnNames.BASE_COUNT,
                 "subs",
-                "Codon",
-                "AA",
+                "codon",
+                "aa",
                 "log_detection_rate",
             ],
             "data": [
                 [
                     np.nan,
-                    np.nan,
-                    np.nan,
-                    587.0,
-                    1.0,
+                    1,
                     0.0017035775127768,
+                    587.0,
                     1.0,
                     "AGA",
                     "Arg",
@@ -900,11 +901,9 @@ def test_plot_heatmap(
                 ],
                 [
                     np.nan,
-                    np.nan,
-                    np.nan,
-                    239.0,
-                    7.0,
+                    7,
                     0.0292887029288702,
+                    239.0,
                     7.0,
                     "CAT",
                     "His",
@@ -912,11 +911,9 @@ def test_plot_heatmap(
                 ],
                 [
                     np.nan,
-                    np.nan,
-                    np.nan,
-                    184.0,
-                    3.0,
+                    3,
                     0.0163043478260869,
+                    184.0,
                     3.0,
                     "ATG",
                     "Met",
@@ -949,10 +946,10 @@ def test_get_all_codon_count(
     )
     # then ... the expected DataFrame should be returned
     assert type(actual_all_codon_counts) == pd.DataFrame
-    pd.testing.assert_frame_equal(
-        actual_all_codon_counts,
-        pd.DataFrame.from_dict(data=expected_codon_counts, orient="tight"),
+    expected_all_codon_counts = pd.DataFrame.from_dict(
+        data=expected_codon_counts, orient="tight"
     )
+    pd.testing.assert_frame_equal(actual_all_codon_counts, expected_all_codon_counts)
 
 
 @pytest.mark.parametrize(

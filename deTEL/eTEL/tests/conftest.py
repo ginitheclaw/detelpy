@@ -1,11 +1,13 @@
 import numpy as np
 import pytest
 
+from deTEL.eTEL import CsvFileOutputColumnNames
+
 
 @pytest.fixture
 def mock_codon_counts() -> dict:
     return {
-        "Codon": {
+        CsvFileOutputColumnNames.CODON: {
             0: "GAT",
             1: "AAG",
             2: "TCT",
@@ -17,7 +19,7 @@ def mock_codon_counts() -> dict:
             8: "GCT",
             9: "GGC",
         },
-        "Base_count": {
+        CsvFileOutputColumnNames.BASE_COUNT: {
             0: 1056,
             1: 456,
             2: 1447,
@@ -29,8 +31,19 @@ def mock_codon_counts() -> dict:
             8: 1067,
             9: 82,
         },
-        "Error_count": {0: 4, 1: 0, 2: 0, 3: 0, 4: 0, 5: 7, 6: 0, 7: 0, 8: 0, 9: 0},
-        "Detection_rate": {
+        CsvFileOutputColumnNames.ERROR_COUNT: {
+            0: 4,
+            1: 0,
+            2: 0,
+            3: 0,
+            4: 0,
+            5: 7,
+            6: 0,
+            7: 0,
+            8: 0,
+            9: 0,
+        },
+        CsvFileOutputColumnNames.DETECTION_RATE: {
             0: 0.0117035775127768314,
             1: 0.0,
             2: 0.0,
@@ -48,7 +61,7 @@ def mock_codon_counts() -> dict:
 @pytest.fixture
 def mock_peptide_counts() -> dict:
     return {
-        "Protein": {
+        CsvFileOutputColumnNames.PROTEIN: {
             0: "YDR171W",
             1: "YFR024C-A",
             2: "YOR090C",
@@ -60,8 +73,19 @@ def mock_peptide_counts() -> dict:
             8: "YLR197W",
             9: "YLR259C",
         },
-        "Total": {0: 21, 1: 5, 2: 528, 3: 149, 4: 46, 5: 2, 6: 8, 7: 65, 8: 18, 9: 24},
-        "Erroneous": {
+        CsvFileOutputColumnNames.TOTAL: {
+            0: 21,
+            1: 5,
+            2: 528,
+            3: 149,
+            4: 46,
+            5: 2,
+            6: 8,
+            7: 65,
+            8: 18,
+            9: 24,
+        },
+        CsvFileOutputColumnNames.ERRONEOUS: {
             0: 0.0,
             1: 0.0,
             2: 11.0,
@@ -73,7 +97,7 @@ def mock_peptide_counts() -> dict:
             8: 0.0,
             9: 0.0,
         },
-        "Total_Error_Rate": {
+        CsvFileOutputColumnNames.TOTAL_ERROR_RATE: {
             0: 0.0,
             1: 0.0,
             2: 0.020833333333333332,
@@ -301,7 +325,7 @@ def mock_psm_data() -> dict:
 @pytest.fixture
 def mock_psm_sub_error_data() -> dict:
     return {
-        "Protein": {
+        CsvFileOutputColumnNames.PROTEIN: {
             "Th-St_Gelbande01.08114.08114.3": "YOR090C",
             "Th-St_Gelbande01.08296.08296.3": "YOR090C",
             "Th-St_Gelbande01.08408.08408.3": "YOR090C",
@@ -314,7 +338,7 @@ def mock_psm_sub_error_data() -> dict:
             "Th-St_Gelbande04.11663.11663.2": "YOR090C",
             "Th-St_Gelbande04.11871.11871.2": "YOR090C",
         },
-        "Peptide": {
+        "peptide": {
             "Th-St_Gelbande01.08114.08114.3": "LHDREESHFVNR",
             "Th-St_Gelbande01.08296.08296.3": "LHDREESHFVNR",
             "Th-St_Gelbande01.08408.08408.3": "LHDREESHFVNR",
@@ -327,7 +351,7 @@ def mock_psm_sub_error_data() -> dict:
             "Th-St_Gelbande04.11663.11663.2": "DYSTNTSGNINMPSPNPK",
             "Th-St_Gelbande04.11871.11871.2": "DYSTNTSGNINMPSPNPK",
         },
-        "Rawfile": {
+        CsvFileOutputColumnNames.RAW_FILE: {
             "Th-St_Gelbande01.08114.08114.3": "Th-St_Gelbande01",
             "Th-St_Gelbande01.08296.08296.3": "Th-St_Gelbande01",
             "Th-St_Gelbande01.08408.08408.3": "Th-St_Gelbande01",
@@ -340,7 +364,7 @@ def mock_psm_sub_error_data() -> dict:
             "Th-St_Gelbande04.11663.11663.2": "Th-St_Gelbande04",
             "Th-St_Gelbande04.11871.11871.2": "Th-St_Gelbande04",
         },
-        "Modified_Peptide": {
+        "modified_peptide": {
             "Th-St_Gelbande01.08114.08114.3": "LHDrEESHFVNR",
             "Th-St_Gelbande01.08296.08296.3": "LHDREEShFVNR",
             "Th-St_Gelbande01.08408.08408.3": "LHDREEShFVNR",
@@ -353,7 +377,7 @@ def mock_psm_sub_error_data() -> dict:
             "Th-St_Gelbande04.11663.11663.2": "DYSTNTSGNINmPSPNPK",
             "Th-St_Gelbande04.11871.11871.2": "DYSTNTSGNINmPSPNPK",
         },
-        "Prev_AA": {
+        "prev_aa": {
             "Th-St_Gelbande01.08114.08114.3": "K",
             "Th-St_Gelbande01.08296.08296.3": "K",
             "Th-St_Gelbande01.08408.08408.3": "K",
@@ -366,7 +390,7 @@ def mock_psm_sub_error_data() -> dict:
             "Th-St_Gelbande04.11663.11663.2": "K",
             "Th-St_Gelbande04.11871.11871.2": "K",
         },
-        "Next_AA": {
+        "next_aa": {
             "Th-St_Gelbande01.08114.08114.3": "G",
             "Th-St_Gelbande01.08296.08296.3": "G",
             "Th-St_Gelbande01.08408.08408.3": "G",
@@ -379,7 +403,7 @@ def mock_psm_sub_error_data() -> dict:
             "Th-St_Gelbande04.11663.11663.2": "G",
             "Th-St_Gelbande04.11871.11871.2": "G",
         },
-        "Charge": {
+        "charge": {
             "Th-St_Gelbande01.08114.08114.3": 3,
             "Th-St_Gelbande01.08296.08296.3": 3,
             "Th-St_Gelbande01.08408.08408.3": 3,
@@ -392,7 +416,7 @@ def mock_psm_sub_error_data() -> dict:
             "Th-St_Gelbande04.11663.11663.2": 2,
             "Th-St_Gelbande04.11871.11871.2": 2,
         },
-        "Retention": {
+        "retention": {
             "Th-St_Gelbande01.08114.08114.3": 826.4302,
             "Th-St_Gelbande01.08296.08296.3": 844.7934,
             "Th-St_Gelbande01.08408.08408.3": 855.9284,
@@ -405,7 +429,7 @@ def mock_psm_sub_error_data() -> dict:
             "Th-St_Gelbande04.11663.11663.2": 1182.4124,
             "Th-St_Gelbande04.11871.11871.2": 1203.1458,
         },
-        "Calculated_Peptide_Mass": {
+        "calculated_peptide_mass": {
             "Th-St_Gelbande01.08114.08114.3": 1537.7385,
             "Th-St_Gelbande01.08296.08296.3": 1537.7385,
             "Th-St_Gelbande01.08408.08408.3": 1537.7385,
@@ -418,7 +442,7 @@ def mock_psm_sub_error_data() -> dict:
             "Th-St_Gelbande04.11663.11663.2": 1935.8632,
             "Th-St_Gelbande04.11871.11871.2": 1935.8632,
         },
-        "PeptideProphet_Probability": {
+        "peptide_prophet_probability": {
             "Th-St_Gelbande01.08114.08114.3": 1.0,
             "Th-St_Gelbande01.08296.08296.3": 0.9988,
             "Th-St_Gelbande01.08408.08408.3": 0.9706,
@@ -431,7 +455,7 @@ def mock_psm_sub_error_data() -> dict:
             "Th-St_Gelbande04.11663.11663.2": 1.0,
             "Th-St_Gelbande04.11871.11871.2": 0.9969,
         },
-        "Delta_Mass": {
+        "delta_mass": {
             "Th-St_Gelbande01.08114.08114.3": -55.0528,
             "Th-St_Gelbande01.08296.08296.3": -22.0295,
             "Th-St_Gelbande01.08408.08408.3": -22.0295,
@@ -444,7 +468,7 @@ def mock_psm_sub_error_data() -> dict:
             "Th-St_Gelbande04.11663.11663.2": -29.9911,
             "Th-St_Gelbande04.11871.11871.2": -16.0146,
         },
-        "Protein_Start": {
+        "protein_start": {
             "Th-St_Gelbande01.08114.08114.3": 136,
             "Th-St_Gelbande01.08296.08296.3": 136,
             "Th-St_Gelbande01.08408.08408.3": 136,
@@ -457,7 +481,7 @@ def mock_psm_sub_error_data() -> dict:
             "Th-St_Gelbande04.11663.11663.2": 91,
             "Th-St_Gelbande04.11871.11871.2": 91,
         },
-        "Protein_End": {
+        "protein_end": {
             "Th-St_Gelbande01.08114.08114.3": 147,
             "Th-St_Gelbande01.08296.08296.3": 147,
             "Th-St_Gelbande01.08408.08408.3": 147,
@@ -470,7 +494,7 @@ def mock_psm_sub_error_data() -> dict:
             "Th-St_Gelbande04.11663.11663.2": 108,
             "Th-St_Gelbande04.11871.11871.2": 108,
         },
-        "Localization_in_Protein": {
+        CsvFileOutputColumnNames.LOCALIZATION_IN_PROTEIN: {
             "Th-St_Gelbande01.08114.08114.3": 139,
             "Th-St_Gelbande01.08296.08296.3": 143,
             "Th-St_Gelbande01.08408.08408.3": 143,
@@ -548,7 +572,7 @@ def mock_psm_sub_error_data() -> dict:
             "Th-St_Gelbande04.11663.11663.2": True,
             "Th-St_Gelbande04.11871.11871.2": False,
         },
-        "Intensity": {
+        "intensity": {
             "Th-St_Gelbande01.08114.08114.3": 0.0,
             "Th-St_Gelbande01.08296.08296.3": 0.0,
             "Th-St_Gelbande01.08408.08408.3": 0.0,
@@ -2839,7 +2863,7 @@ def mock_codon_proteome():
 @pytest.fixture
 def mock_all_substitutions() -> dict:
     return {
-        "Protein": {
+        CsvFileOutputColumnNames.PROTEIN: {
             0: "YOR090C",
             1: "YOR090C",
             2: "YOR090C",
@@ -2891,7 +2915,7 @@ def mock_all_substitutions() -> dict:
             9: "ATG",
             10: "ATG",
         },
-        "Localization_in_Protein": {
+        CsvFileOutputColumnNames.LOCALIZATION_IN_PROTEIN: {
             0: 139,
             1: 143,
             2: 143,
@@ -2977,8 +3001,8 @@ def mock_substitution_df() -> dict:
     return {
         "index": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
         "columns": [
-            "Protein",
-            "Localization_in_Protein",
+            CsvFileOutputColumnNames.PROTEIN,
+            CsvFileOutputColumnNames.LOCALIZATION_IN_PROTEIN,
             "codon",
             "origin",
             "destination",
@@ -3068,7 +3092,11 @@ def mock_codon_count_dict_df() -> dict:
             "CGC",
             "TGT",
         ],
-        "columns": ["Base_count", "Error_count", "Detection_rate"],
+        "columns": [
+            CsvFileOutputColumnNames.BASE_COUNT,
+            CsvFileOutputColumnNames.ERROR_COUNT,
+            CsvFileOutputColumnNames.DETECTION_RATE,
+        ],
         "data": [
             [1056, 0, 0.0],
             [456, 0, 0.0],
@@ -3131,7 +3159,7 @@ def mock_codon_count_dict_df() -> dict:
             [8, 0, 0.0],
             [9, 0, 0.0],
         ],
-        "index_names": ["Codon"],
+        "index_names": [CsvFileOutputColumnNames.CODON],
         "column_names": [None],
     }
 
@@ -3141,21 +3169,17 @@ def mock_all_codon_counts() -> dict:
     return {
         "index": ["AGA", "CAT", "ATG"],
         "columns": [
-            "total_count",
-            "error_count",
-            "detection_rate",
-            "Base_count",
-            "Error_count",
-            "Detection_rate",
+            CsvFileOutputColumnNames.TOTAL_COUNT,
+            CsvFileOutputColumnNames.ERROR_COUNT,
+            CsvFileOutputColumnNames.DETECTION_RATE,
+            CsvFileOutputColumnNames.BASE_COUNT,
             "subs",
-            "Codon",
-            "AA",
+            CsvFileOutputColumnNames.CODON,
+            CsvFileOutputColumnNames.AA,
             "log_detection_rate",
         ],
         "data": [
             [
-                np.nan,
-                np.nan,
                 np.nan,
                 587.0,
                 1.0,
@@ -3167,8 +3191,6 @@ def mock_all_codon_counts() -> dict:
             ],
             [
                 np.nan,
-                np.nan,
-                np.nan,
                 239.0,
                 7.0,
                 0.0292887029288702,
@@ -3178,8 +3200,6 @@ def mock_all_codon_counts() -> dict:
                 -1.5332998609338822,
             ],
             [
-                np.nan,
-                np.nan,
                 np.nan,
                 184.0,
                 3.0,
