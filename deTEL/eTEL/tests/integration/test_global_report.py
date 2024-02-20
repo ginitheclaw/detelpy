@@ -10,7 +10,7 @@ from deTEL.eTEL.workflow.global_report import generate_global_report
     "substitution_folder_p, input_cds_file, output_prefix, expected_heatmap_file, expected_boxplot_file, expected_histogram_file",
     [
         (
-            Path("deTEL/eTEL/tests/resources"),
+            Path("deTEL/tests/fixtures/PXD018591/etel_output"),
             "deTEL/tests/resources/s228c_orf_cds.fasta",
             "PXD018591",
             "deTEL/eTEL/tests/resources/expected_image_heatmap.png",

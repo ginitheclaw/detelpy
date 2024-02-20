@@ -10,7 +10,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from Bio import SeqIO
+from jinja2 import Environment, FileSystemLoader
 
+from deTEL.eTEL import CsvFileOutputColumnNames
 from deTEL.eTEL.workflow import (
     CODON_COUNTS_TABLE_COLUMN_NAMES_DICT,
     CODON_COUNTS_TABLE_COLUMN_NAMES_LIST,
@@ -23,39 +25,18 @@ from deTEL.eTEL.workflow.dataset_report import (
 from deTEL.eTEL.workflow.extract_peptides import extract_peptides
 from deTEL.eTEL.workflow.global_report import generate_global_report
 from deTEL.eTEL.workflow.substitution_report import generate_substitution_report
-
-from jinja2 import Environment, FileSystemLoader
+from deTEL.eTEL.workflow.utils import (
+    codonify,
+    get_amino_acids,
+    get_codons,
+    invert_codon_table,
+    list_raw_files,
+    list_tsv_files,
+)
 
 ABSOLUTE_SCRIPT_PATH = Path(os.path.dirname(os.path.realpath(__file__)))
 
 logger = logging.getLogger(__name__)
-
-
-def get_codons():
-    bases = "TCAG"
-    return [a + b + c for a in bases for b in bases for c in bases]
-
-
-def invert_codon_table(ct):
-    """
-    input: Codon table as dictionary with codons as keys and amino acids as values
-    output: Dictionary with amino acids as keys and codons as values
-    """
-    inv_codon_table = clt.defaultdict(list)
-    for k, v in ct.items():
-        inv_codon_table[v] = inv_codon_table.get(v, [])
-        inv_codon_table[v].append(k)
-    return inv_codon_table
-
-
-def codonify(seq):
-    """
-    input: a nucleotide sequence (not necessarily a string)
-    output: a list of codons
-    """
-    seq = str(seq).upper()
-    l = len(seq)
-    return [seq[i : i + 3] for i in range(0, l, 3)]
 
 
 def count_observed_codons(dp: pd.DataFrame, cds_dict: dict):
@@ -156,19 +137,20 @@ def mark_danger_mods(dp, dm, mass_tol=0.005):
 
 def define_near_cognate_mask(codons, aas, i_codon_table):
     """
-    Create mask for mispairing. A binary dataframe indicating for each codon the AAs encoded by near-cognate codons.
+    Create mask for mis-pairing. A binary dataframe indicating for each codon the AAs encoded by near-cognate codons.
     """
 
     def hamming(s1, s2):
         return sum(a != b for a, b in zip(s1, s2))
 
+    AMINO_ACIDS = "ACDEFGHKLMNPQRSTVWY*"
     mask = pd.DataFrame(
-        data=False, index=codons, columns=list("ACDEFGHKLMNPQRSTVWY*"), dtype=float
+        data=False, index=codons, columns=list(AMINO_ACIDS), dtype=float
     )
     for label in codons:
         near_cognates = np.array([hamming(i, label) == 1 for i in codons])
         reachable_aa = set(np.array(list(aas))[near_cognates])
-        mask.loc[label] = [i in reachable_aa for i in "ACDEFGHKLMNPQRSTVWY*"]
+        mask.loc[label] = [i in reachable_aa for i in AMINO_ACIDS]
 
     for label in mask.index:  # removes "near-cognates" that encodes the same AA
         for col in mask.columns:
@@ -380,7 +362,7 @@ class ETelRunner(object):
 
         # to be set via command line arguments
         delta_mass_tolerance = args.tol  # 0.005
-        cds_file = args.fasta  #
+        cds_file: str = args.fasta  #
         psm_file = args.psm  # 'input/PXD025934_fragpipe/pepXML'
         output_folder = args.output_folder  # 'output/PXD025934_fragpipe/'
         decoy_prefix = args.decoy
@@ -391,7 +373,7 @@ class ETelRunner(object):
 
         ms_diff_dict = get_mass_substitution_dict()
         codons = get_codons()
-        amino_acids = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"  # corresponds to codons
+        amino_acids = get_amino_acids()
         codon_table = dict(zip(codons, amino_acids))
         inverted_codon_table = invert_codon_table(codon_table)
         inverted_codon_table["L"] = (
@@ -470,46 +452,49 @@ class ETelRunner(object):
 
         psm_subs.rename(
             columns={
-                "raw_file": "Rawfile",
-                "MSFragger Localization": "Modified_Peptide",
-                "Prev AA": "Prev_AA",
-                "Next AA": "Next_AA",
-                "Charge": "Charge",
-                "Retention": "Retention",
-                "Calculated Peptide Mass": "Calculated_Peptide_Mass",
-                "PeptideProphet Probability": "PeptideProphet_Probability",
-                "Delta Mass": "Delta_Mass",
-                "Protein Start": "Protein_Start",
-                "Protein End": "Protein_End",
-                "mod_loc_in_protein": "Localization_in_Protein",
-                "Intensity": "Intensity",
+                "Protein": CsvFileOutputColumnNames.PROTEIN,
+                "Peptide": "peptide",
+                "raw_file": CsvFileOutputColumnNames.RAW_FILE,
+                "MSFragger Localization": "modified_peptide",
+                "Prev AA": "prev_aa",
+                "Next AA": "next_aa",
+                "Charge": "charge",
+                "Retention": "retention",
+                "Calculated Peptide Mass": "calculated_peptide_mass",
+                "PeptideProphet Probability": "peptide_prophet_probability",
+                "Delta Mass": "delta_mass",
+                "Protein Start": "protein_start",
+                "Protein End": "protein_end",
+                "mod_loc_in_protein": CsvFileOutputColumnNames.LOCALIZATION_IN_PROTEIN,
+                "Intensity": CsvFileOutputColumnNames.INTENSITY,
                 "avg_base_intensity": "avg_base_intensity",
             },
             inplace=True,
         )
+        psm_subs.index.name = "spectrum"
 
         psm_subs = psm_subs.astype(
             {
-                "Protein": str,
-                "Peptide": str,
-                "Rawfile": str,
-                "Modified_Peptide": str,
-                "Prev_AA": str,
-                "Next_AA": str,
-                "Charge": int,
-                "Retention": float,
-                "Calculated_Peptide_Mass": float,
-                "PeptideProphet_Probability": float,
-                "Delta_Mass": float,
-                "Protein_Start": int,
-                "Protein_End": int,
-                "Localization_in_Protein": int,
+                CsvFileOutputColumnNames.PROTEIN: str,
+                "peptide": str,
+                CsvFileOutputColumnNames.RAW_FILE: str,
+                "modified_peptide": str,
+                "prev_aa": str,
+                "next_aa": str,
+                "charge": int,
+                "retention": float,
+                "calculated_peptide_mass": float,
+                "peptide_prophet_probability": float,
+                "delta_mass": float,
+                "protein_start": int,
+                "protein_end": int,
+                CsvFileOutputColumnNames.LOCALIZATION_IN_PROTEIN: int,
                 "codon": str,
                 "origin": str,
                 "destination": str,
                 "substitution": str,
                 "near_cognate": bool,
-                "Intensity": float,
+                CsvFileOutputColumnNames.INTENSITY: float,
                 "avg_base_intensity": float,
             }
         )
@@ -520,8 +505,8 @@ class ETelRunner(object):
 
         logger.info("Calculating protein and peptide error rates...")
         tic = time.perf_counter()
-        psm_subs["intensity_based_error_rate"] = psm_subs["Intensity"] / (
-            psm_subs["Intensity"] + psm_subs["avg_base_intensity"]
+        psm_subs["intensity_based_error_rate"] = psm_subs[CsvFileOutputColumnNames.INTENSITY] / (
+            psm_subs[CsvFileOutputColumnNames.INTENSITY] + psm_subs["avg_base_intensity"]
         )
         # peptide count
         psm_pc = pd.DataFrame.from_dict(clt.Counter(psm_df["Protein"]), orient="index")
@@ -530,7 +515,7 @@ class ETelRunner(object):
             orient="index",
         )
         psm_subs_pc = pd.DataFrame.from_dict(
-            clt.Counter(psm_subs["Protein"]), orient="index"
+            clt.Counter(psm_subs[CsvFileOutputColumnNames.PROTEIN]), orient="index"
         )
         psm_pc = psm_pc.join(psm_zs_pc, lsuffix="Total", rsuffix="zero_shift")
         psm_pc = psm_pc.join(psm_subs_pc, lsuffix="Total", rsuffix="subs")
@@ -539,14 +524,14 @@ class ETelRunner(object):
         psm_pc = psm_pc.reset_index()
         psm_pc.fillna(0, inplace=True)
         psm_pc.columns = [
-            "Protein",
-            "Total",
-            "No_Mass_Shift",
-            "Erroneous",
-            "Total_Error_Rate",
-            "No_Mass_Shift_Error_Rate",
+            CsvFileOutputColumnNames.PROTEIN,
+            CsvFileOutputColumnNames.TOTAL,
+            "no_mass_shift",
+            CsvFileOutputColumnNames.ERRONEOUS,
+            "total_error_rate",
+            "no_mass_shift_error_rate",
         ]
-        psm_pc.drop(["No_Mass_Shift", "No_Mass_Shift_Error_Rate"], axis=1, inplace=True)
+        psm_pc.drop(["no_mass_shift", "no_mass_shift_error_rate"], axis=1, inplace=True)
 
         # codon counting
         base_codon_count = count_observed_codons(psm_df, cds_dict)
@@ -585,12 +570,16 @@ class ETelRunner(object):
 
         if args.generate_report:
             logger.info("Report generation activated.")
-            list_of_raw_files: list[str] = self.list_raw_files(raw_file_folder_path)
+            list_of_raw_files: list[str] = list_raw_files(raw_file_folder_path)
             if len(list_of_raw_files) == 0:
-                raise FileNotFoundError(f"Could not find any RAW input files under: {raw_file_folder_path}")
-            tsv_files = self.list_tsv_files(open_search_output_path, list_of_raw_files)
+                raise FileNotFoundError(
+                    f"Could not find any RAW input files under: {raw_file_folder_path}"
+                )
+            tsv_files = list_tsv_files(open_search_output_path, list_of_raw_files)
             if len(tsv_files) == 0:
-                raise FileNotFoundError(f"Could not find any TSV RAW output files under: {raw_file_folder_path}")
+                raise FileNotFoundError(
+                    f"Could not find any TSV RAW output files under: {raw_file_folder_path}"
+                )
             psm_data = pd.DataFrame()
             for tsv_file in tsv_files:
                 tmp_base = pd.read_csv(
@@ -614,23 +603,6 @@ class ETelRunner(object):
         logger.info(f"eTEL finished in {toc_total - tic_total:0.4f} seconds.")
 
     @staticmethod
-    def list_raw_files(raw_file_folder_path: Path, raw_file_ext=".raw") -> list[str]:
-        return [
-            item.name
-            for item in raw_file_folder_path.iterdir()
-            if item.is_file() and raw_file_ext in item.name
-        ]
-
-    @staticmethod
-    def list_tsv_files(
-        open_search_output_path: Path, raw_files: list[str], raw_file_ext=".raw"
-    ) -> list:
-        return [
-            f"{open_search_output_path / item.replace(raw_file_ext, '.tsv')}"
-            for item in raw_files
-        ]
-
-    @staticmethod
     def generate_report(
         etel_output_path,
         dataset_id,
@@ -641,43 +613,48 @@ class ETelRunner(object):
         psm_data,
         raw_file_folder_path: Path,
         psm_subs: pd.DataFrame,
-        cds_file: str,
+        cds_file_path: str,
     ):
         logger.info("Generating report...")
-        report_output_path = Path(etel_output_path) / "report"
+        report_output_path: Path = Path(etel_output_path) / "report"
         report_output_path.mkdir(parents=True, exist_ok=True)
         #
         png_ext = ".png"
         plot_codon_counts(
             codon_counts=psm_codon_counts,
-            output_file_path=Path(report_output_path)
-            / f"{codon_counts_file_name}{png_ext}",
+            output_file_path=report_output_path / f"{codon_counts_file_name}{png_ext}",
         )
         plot_peptide_hist(
             psm_peptide_counts,
-            output_file_path=Path(report_output_path)
+            output_file_path=report_output_path
             / f"{peptide_counts_file_name}{png_ext}",
         )
 
         plot_hyperscore_distribution(
             psm_data=psm_data,
-            output_file_path=Path(report_output_path)
+            output_file_path=report_output_path
             / f"{dataset_id}_hyperscore_distribution{png_ext}",
         )
 
         peptides: list = extract_peptides(raw_file_folder_path, psm_subs, logger)
-        peptides_to_render = generate_substitution_report(
-            peptides, dataset_id, logger
-        )
+        peptides_to_render = generate_substitution_report(peptides, dataset_id, logger)
         generate_global_report(
-            Path(etel_output_path), report_output_path, cds_file, dataset_id=dataset_id, parent_logger=logger
+            Path(etel_output_path),
+            report_output_path,
+            cds_file_path,
+            dataset_id=dataset_id,
+            parent_logger=logger,
         )
 
         # HTML Template creation
         file_loader = FileSystemLoader(ABSOLUTE_SCRIPT_PATH / "templates")
         env = Environment(loader=file_loader)
         template = env.get_template("substitution_report.html")
-        output = template.render(raw_folder=dataset_id, peptides=peptides_to_render, pxds=[{"name": dataset_id.rstrip("\n")}])
+        output = template.render(
+            raw_folder=dataset_id,
+            peptides=peptides_to_render,
+            pxds=[{"name": dataset_id.rstrip("\n")}],
+        )
 
         html_file_path: Path = Path(report_output_path) / f"{dataset_id}.html"
         with open(f"{html_file_path}", "w") as html_file:

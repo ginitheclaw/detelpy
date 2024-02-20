@@ -1,12 +1,12 @@
-import argparse
 import logging
-import sys
 import time
 from pathlib import Path
 
 import matplotlib
 import ms_deisotope
 import pandas as pd
+
+from deTEL.eTEL import CsvFileOutputColumnNames
 
 matplotlib.use("Agg")
 
@@ -34,7 +34,7 @@ def extract_peptides(
     raw_file_paths_d: dict = {
         raw_file_path.name: raw_file_path for raw_file_path in raw_file_paths
     }
-    grouped_by_raw_file = psm_subs.groupby("Rawfile")
+    grouped_by_raw_file = psm_subs.groupby(CsvFileOutputColumnNames.RAW_FILE)
     for name, group in grouped_by_raw_file:
         raw_file_name: str = f"{name}.raw"
         raw_file_path: str = raw_file_paths_d.get(raw_file_name)
@@ -48,13 +48,13 @@ def extract_peptides(
             pep = {
                 "rawfile_name": f"{name}",
                 "scan_number": int(scan_num),
-                "precursor_mass": row.Calculated_Peptide_Mass,
-                "precursor_charge": row.Charge,
-                "retention_time": row.Retention,
+                "precursor_mass": row.calculated_peptide_mass,
+                "precursor_charge": row.charge,
+                "retention_time": row.retention,
                 "origin": row.origin,
                 "destination": row.destination,
-                "peptide": row.Modified_Peptide,
-                "mod_loc": int(row.Localization_in_Protein) - int(row.Protein_Start),
+                "peptide": row.modified_peptide,
+                "mod_loc": int(row.localization_in_protein) - int(row.protein_start),
             }
             scan = reader.get_scan_by_id(scan_num)
             scan.pick_peaks()
@@ -68,26 +68,6 @@ def extract_peptides(
     return peptides
 
 
-def parse_args(args):
-    """Parse and retrieve input arguments."""
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "-b", dest="base_folder", required=True, help="base folder name", metavar="FILE"
-    )
-    parser.add_argument(
-        "-f",
-        dest="rawfile_folder",
-        required=True,
-        help="rawfile folder name",
-        metavar="FILE",
-    )
-    parser.add_argument(
-        "-o", dest="output_folder", required=True, help="Output folder", metavar="FILE"
-    )
-
-    return parser.parse_args(args), parser
-
-
 def init_logger(log_level, file_handler=None):
     if not file_handler:
         file_handler = logging.StreamHandler()
@@ -95,13 +75,3 @@ def init_logger(log_level, file_handler=None):
         file_handler.setFormatter(formatter)
     logger.addHandler(file_handler)
     logger.setLevel(log_level)
-
-
-def main(args):
-    init_logger(logging.INFO)
-    args, parser = parse_args(args)
-    extract_peptides(args.base_folder, args.rawfile_folder, args.output_folder)
-
-
-if __name__ == "__main__":
-    main(sys.argv[1:])

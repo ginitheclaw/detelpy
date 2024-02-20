@@ -1,30 +1,21 @@
-import argparse
 import logging
-import os
-import sys
 import time
-from pathlib import Path
 
 import spectrum_utils.iplot as iplot
 import spectrum_utils.spectrum as spectrum
-from jinja2 import Environment, FileSystemLoader
 
 logger = logging.getLogger(__name__)
-
-ABSOLUTE_SCRIPT_PATH = Path(os.path.dirname(os.path.realpath(__file__)))
 
 
 def replacer(s, newstring, index, nofail=False):
     # raise an error if index is outside of the string
     if not nofail and index not in range(len(s)):
         raise ValueError("index outside given string")
-
-    # if not erroring, but the index is still not in the correct range..
+    # if not erroring, but the index is still not in the correct range
     if index < 0:  # add it to the beginning
         return newstring + s
     if index > len(s):  # add it to the end
         return s + newstring
-
     # insert the new string between "slices" of the original
     return s[:index] + newstring + s[index + 1 :]
 
@@ -96,25 +87,6 @@ def generate_substitution_report(
     return peptides_to_render
 
 
-def parse_args(args):
-    """Parse and retrieve input arguments."""
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "-b", dest="base_folder", required=True, help="base folder name", metavar="FILE"
-    )
-    parser.add_argument(
-        "-f",
-        dest="rawfile_folder",
-        required=True,
-        help="rawfile folder name",
-        metavar="FILE",
-    )
-    parser.add_argument(
-        "-o", dest="output_folder", required=True, help="Output folder", metavar="FILE"
-    )
-    return parser.parse_args(args), parser
-
-
 def init_logger(log_level, file_handler=None):
     if not file_handler:
         file_handler = logging.StreamHandler()
@@ -122,27 +94,3 @@ def init_logger(log_level, file_handler=None):
         file_handler.setFormatter(formatter)
     logger.addHandler(file_handler)
     logger.setLevel(log_level)
-
-
-def main(args):
-    init_logger(logging.INFO)
-    args, parser = parse_args(args)
-    output_folder = args.output_folder
-    peptides_to_render = generate_substitution_report(
-        args.base_folder, output_folder
-    )
-
-    # HTML Template creation
-    file_loader = FileSystemLoader(ABSOLUTE_SCRIPT_PATH / "templates")
-    env = Environment(loader=file_loader)
-    template = env.get_template("substitution_report.html")
-    output_prefix = "blah"
-    output = template.render(raw_folder=output_prefix, peptides=peptides_to_render)
-
-    html_file_path: Path = Path(output_folder) / f"{output_prefix}.html"
-    with open(f"{html_file_path}", "w") as html_file:
-        html_file.write(output)
-
-
-if __name__ == "__main__":
-    main(sys.argv[1:])
