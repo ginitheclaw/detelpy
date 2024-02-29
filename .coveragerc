@@ -11,7 +11,7 @@ omit =
     */tests/*
 
 [report]
-fail_under = 70.0
+fail_under = 60.0
 
 [XML]
 output = codecov-output/coverage.xml

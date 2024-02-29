@@ -37,6 +37,8 @@ def main():
                            type=lambda x: is_valid_file(parser, x), widget="FileChooser", gooey_options=item_default)
     eTEL_args.add_argument("-psm", dest="psm", required=True,
                            help="psm.tsv produced by Philosopher", metavar="FILE", widget="FileChooser", gooey_options=item_default)
+    eTEL_args.add_argument("-s", dest="open_search_output", required=True,
+                           help="Absolute path to the open_search/rTEL output folder.", metavar="DIR")
     eTEL_args.add_argument("-o", dest="output_folder", required=True,
                            help="Output folder", metavar="DIR",
                            type=lambda x: prep_folder(x), widget="DirChooser", gooey_options=item_default)
@@ -46,7 +48,9 @@ def main():
                            help="prefix for experiment naming", default='substitutions', gooey_options=item_default)
     eTEL_args.add_argument("-tol", dest="tol", required=False,
                            help="m/z tolerance, used to filter DP–BP couples that resemble substitutions "
-                                "and exclude pairs that resemble known PTM", default=0.005, gooey_options=item_default)
+                                "and exclude pairs that resemble known PTM (default: 0.005)", default=0.005, gooey_options=item_default)
+    eTEL_args.add_argument("-gr", "--generate-report", default=False, help="Option to generate a full dataset report.",
+                           action="store_true")
     eTEL_args.add_argument("-TEST", dest="test", required=False,
                            help="For testing only: use only <X> files", default=-1, gooey_options=item_default)
 

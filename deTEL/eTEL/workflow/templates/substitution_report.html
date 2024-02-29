@@ -55,11 +55,17 @@
 <h1 id="global_plots">Global Plots</h1>
 
 {% for item in pxds %}
-<img src="{{item.name}}_position_hist.png"/>
-    <hr>
-<img src="{{item.name}}_heatmap.png"/>
-    <hr>
-<img src="{{item.name}}_detection_rate_plot.png"/>
+    <img src="{{item.name}}_position_hist.png"/>
+        <hr>
+    <img src="{{item.name}}_heatmap.png"/>
+        <hr>
+    <img src="{{item.name}}_detection_rate_plot.png"/>
+
+    <img src="{{item.name}}_codon_counts.png"/>
+
+    <img src="{{item.name}}_peptide_counts.png"/>
+
+    <img src="{{item.name}}_hyperscore_distribution.png"/>
 {% endfor %}
 
 <hr>

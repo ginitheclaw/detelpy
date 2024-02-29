@@ -1,9 +1,9 @@
 import os
 from collections import namedtuple
 
-TESTING = os.environ.get('TESTING', False)
+USE_CLI = os.environ.get('USE_CLI', False)
 
-if TESTING:
+if USE_CLI:
     bg_color = '#eeeeee'
     wbg_color = '#ffffff'
     fg_color = '#000000'
@@ -84,7 +84,8 @@ optional_arguments = [
         args=["-v", "--verbose"],
         kwargs={
             "action": 'store_true',
-            "default": False
+            "default": False,
+            "help": "Turns on verbosity.",
         },
         gooey_kwargs={"gooey_options": item_default}
     ),
@@ -92,7 +93,8 @@ optional_arguments = [
         args=["-iq", "--ionquant"],
         kwargs={
             "action": 'store_true',
-            "default": False
+            "default": False,
+            "help": "Turns on MS1 precursor intensity-based quantification",
         },
         gooey_kwargs={"gooey_options": item_default}
     ),

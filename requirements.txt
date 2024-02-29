@@ -2,6 +2,7 @@ matplotlib
 gooey
 pytest
 pytest-cov
+pytest-mock
 pytest-pythonpath
 numpy
 pandas

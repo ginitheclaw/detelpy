@@ -99,6 +99,7 @@ AMINO_ACIDS_ONE_TO_THREE: dict = {
     "F": "Phe",
     "G": "Gly",
     "H": "His",
+    "I": "Ile",
     "K": "Lys",
     "L": "Leu",
     "M": "Met",

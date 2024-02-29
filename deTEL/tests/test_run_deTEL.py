@@ -13,7 +13,9 @@ from ..rTEL.open_search import OpenSearchRunner
     "fasta_database_file",
     ["deTEL/tests/resources/s228c_orf_cds.fasta"],
 )
-def test_etel_without_generate_report_option_should_succeed(tmp_path, mock_logger_etelpy, fasta_database_file):
+def test_etel_without_generate_report_option_should_succeed(
+    tmp_path, mock_logger_etelpy, fasta_database_file
+):
     """Test ETelRunner without report option should succeed and run from start to end."""
     # ... given
     # ... a temporary directory unique to the test invocation
@@ -40,7 +42,9 @@ def test_etel_without_generate_report_option_should_succeed(tmp_path, mock_logge
     mock_logger_etelpy.info.assert_has_calls(
         [
             call("Running eTEL workflow..."),
-            call("----Setup-----------------------------------------------------------"),
+            call(
+                "----Setup-----------------------------------------------------------"
+            ),
             call(f"FASTA database file: {fasta_database_file}"),
         ]
     )
@@ -56,14 +60,14 @@ def test_etel_without_generate_report_option_should_succeed(tmp_path, mock_logge
 @patch("deTEL.eTEL.workflow.global_report.init_logger")
 @patch("deTEL.eTEL.workflow.substitution_report.iplot")
 def test_etel_with_generate_report_option_should_succeed(
-        mock_ep_logger,
-        mock_ms_deisotope,
-        mock_sr_logger,
-        mock_gr_logger,
-        mock_spectrum_utils_iplot,
-        tmp_path,
-        mock_logger_etelpy,
-        fasta_database_file
+    mock_ep_logger,
+    mock_ms_deisotope,
+    mock_sr_logger,
+    mock_gr_logger,
+    mock_spectrum_utils_iplot,
+    tmp_path,
+    mock_logger_etelpy,
+    fasta_database_file,
 ):
     """Test ETelRunner with report option should succeed and run from start to end."""
     # ... given
@@ -74,25 +78,27 @@ def test_etel_with_generate_report_option_should_succeed(
     runner_instance = ETelRunner()
     # when ... we call `ETelRunner.run()`
     runner_instance.run(
-            [
-                "-f",
-                "deTEL/tests/resources/s228c_orf_cds.fasta",
-                "-psm",
-                "deTEL/tests/resources/psm.tsv",
-                "-o",
-                f"{report_output_path}",
-                "-p",
-                "PXD018591",
-                "-s",
-                "deTEL/tests/fixtures/PXD018591/rtel_output",
-                "--generate-report",
-            ]
-        )
+        [
+            "-f",
+            "deTEL/tests/resources/s228c_orf_cds.fasta",
+            "-psm",
+            "deTEL/tests/resources/psm.tsv",
+            "-o",
+            f"{report_output_path}",
+            "-p",
+            "PXD018591",
+            "-s",
+            "deTEL/tests/fixtures/PXD018591/rtel_output",
+            "--generate-report",
+        ]
+    )
     # then ... the correct logs should be written
     mock_logger_etelpy.info.assert_has_calls(
         [
             call("Running eTEL workflow..."),
-            call("----Setup-----------------------------------------------------------"),
+            call(
+                "----Setup-----------------------------------------------------------"
+            ),
             call(f"FASTA database file: {fasta_database_file}"),
         ]
     )
@@ -204,12 +210,31 @@ def test_rtel_should_read_fragpipe_install_path_from_optional_argument_and_fail_
     assert err.value.code == 1
     # and then ... the correct messages should be logged
     mocked_instance_logger.error.assert_called_with(
-        "Provided or configure fragpipe binary folder does not exist! Exiting program now."
+        "Provided or configured FragPipe binary folder does not exist: blah! Exiting program now."
     )
 
 
+@pytest.mark.parametrize(
+    "fragpipe_install_path, expected_error_msg",
+    [
+        (
+            "deTEL/rTEL/tests/resources/binaries/fragpipe/bin",
+            "Provided or configured FragPipe binary folder does not exist: deTEL/rTEL/tests/resources/binaries/fragpipe/bin! Exiting program now.",
+        ),
+        (
+            "/home/user/detelpy/testing/binaries/fragpipe_20_0/bin",
+            "Provided or configured FragPipe binary folder does not exist: /home/user/detelpy/testing/binaries/fragpipe_20_0/bin! Exiting program now.",
+        ),
+        (
+            "C:\\Program Files (x86)\\fragpipe_20_0\\bin",
+            "Provided or configured FragPipe binary folder does not exist: C:\\Program Files (x86)\\fragpipe_20_0\\bin! Exiting program now.",
+        ),
+    ],
+)
 @mock.patch.dict(os.environ, {"PATH": ""})
-def test_rtel_should_read_fragpipe_install_path_from_optional_argument():
+def test_rtel_should_read_fragpipe_install_path_from_optional_argument(
+    fragpipe_install_path, expected_error_msg
+):
     """Test rTEL should fail with tool path for philosopher not found."""
     # ... given
     # ... a SYSTEM PATH is set to an empty string
@@ -224,18 +249,18 @@ def test_rtel_should_read_fragpipe_install_path_from_optional_argument():
                     "deTEL/tests/resources/s228c_orf_aa_decoys.fasta",
                     "deTEL/tests/resources/RAW",
                     "--fragpipe_bin",
-                    "deTEL/rTEL/tests/resources/binaries/fragpipe/bin",
+                    f"{fragpipe_install_path}",
                 ]
             )
     # then ... a system exit should be raised with an exit code of one
     assert err.value.code == 1
     # and then ... the correct messages should be logged
-    mocked_instance_logger.error.assert_called_with(
-        "Could not determine a valid tool path for tool philosopher!"
-    )
+    mocked_instance_logger.error.assert_called_with(expected_error_msg)
 
 
-@mock.patch.dict(os.environ, {"PATH": "deTEL/rTEL/tests/resources/binaries/fragpipe"})
+@mock.patch.dict(
+    os.environ, {"PATH": "deTEL/rTEL/tests/resources/binaries/fragpipe/bin"}
+)
 def test_rtel_initial_check_should_fail():
     """Test rTEL should fail at the initial check phase."""
     # ... given
@@ -255,8 +280,11 @@ def test_rtel_initial_check_should_fail():
     assert err.value.code == 1
     # and then ... the correct messages should be logged
     mocked_instance_logger.info.assert_has_calls(
-        [call("Running rTEL workflow..."), call("Step: Running initial checks...")]
+        [
+            call("Running rTEL workflow..."),
+            call("Step: Validating provided FragPipe installation folder..."),
+        ]
     )
     mocked_instance_logger.error.assert_called_with(
-        "Could not determine a valid tool path for tool philosopher!"
+        "Provided or configured FragPipe binary folder does not exist: deTEL/rTEL/tests/resources/binaries/fragpipe/bin! Exiting program now."
     )
