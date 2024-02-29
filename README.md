@@ -4,8 +4,11 @@
 1. [detecting Translation Error Landscape: deTEL](#detecting-translation-error-landscape-detel-)
    1. [detelpy is available on PyPI](#detelpy-is-available-on-pypi)
    2. [detelpy is also installable from source](#detelpy-is-also-installable-from-source)
-   3. [Quick start](#quick-start)
-2. [rTEL](#rTEL)
+   3. [Install external requirements (required for rTEL and eTEL only)](#install-external-requirements-required-for-rTEL-and-eTEL-only)
+      1. [Install Mono (required for Thermo .raw file reading on Linux and MacOS)](#install-mono-required-for-reading-thermo-raw-files-on-linux-and-MacOS)
+      2. [Install FragPipe (required for rTEL only)](#install-fragpipe-required-for-rTEL-only)
+   4. [Quick start](#quick-start)
+2. [rTEL](#rtel)
     1. [Installation instructions](#installation-instructions)
        1. [Software Requirements rTEL](#software-requirements-rtel)
           1. [Internally tested software versions](#internally-tested-software-versions)
@@ -41,10 +44,15 @@ deTELpy packages these components into an easy to use Python package.
 
 ## detelpy is available on PyPI
 
+detelpy officially supports Python 3.9+ including 3.10 and 3.11. The latest Python version 3.12 is not supported yet due to
+compilation issues on Linux for the wxPython dependency. It might still work on other operating systems.
+
 ```shell
+$ python --version
+Python 3.11.4
+
 $ python -m pip install deTELpy
 ```
-detelpy officially supports Python 3.7 and 3.8. We have **NOT** tested newer versions yet, which might still work.
 
 ## detelpy is also installable from source
 
@@ -58,30 +66,108 @@ Once you have a copy of the source, you can embed it in your own Python package,
 $ cd detelpy
 $ python3 -m venv detelpy-env
 $ source detelpy-env/bin/activate
-(venv) $ python -m pip install .
+(detelpy-env) $ python -m pip install .
 ```
 
-## Install external requirements
+Please note that if you encounter any problems installing **wxpython** for any reason, then please install the Python package **wxpython** individually using a pre-compiled wheel.
 
-Mono is required to read and process Thermo Fisher RAW files according to the [documentation](https://mobiusklein.github.io/ms_deisotope/docs/_build/html/data_source/formats.html#thermo-fisher-raw) and the testing we have done.
+Pre-compiled wheels for the various operating systems can be found [here](https://extras.wxpython.org/wxPython4/extras/linux/gtk3/):
+
+Here are example commands for Ubuntu 22.04 and the various Python versions...
+```shell
+ # for Python 3.9 run:
+$ pip install https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-22.04/wxPython-4.2.1-cp39-cp39-linux_x86_64.whl
+
+ # for Python 3.10 run:
+$ pip install https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-22.04/wxPython-4.2.1-cp310-cp310-linux_x86_64.whl
+
+ # for Python 3.11 run:
+$ pip install https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-22.04/wxPython-4.2.1-cp311-cp311-linux_x86_64.whl
+```
+
+Once you installed the **wxpython** package successfully, you should run the pip install command again:
+```shell
+(detelpy-env) $ python -m pip install .
+```
+
+## Install external requirements (required for rTEL and eTEL only)
+
+The only requirement for running mTEL is Python. eTEL requires Python and Mono (.Net).
+
+To run our rTEL wrapper around FragPipe and MSFragger you need a fully functional installation of FragPipe in addition to Mono, including
+MSFragger, Philosopher and IonQuant. MSFragger, Philosopher and IonQuant could be either downloaded and installed via the 
+[FragPipe GUI](https://fragpipe.nesvilab.org/docs/tutorial_fragpipe.html#configure-fragpipe)
+or installed manually. The manual installation requires the download of the tools and the extraction
+within the tools subdirectory of the FragPipe installation folder.
+
+MSFragger can be downloaded [here](http://msfragger-upgrader.nesvilab.org/upgrader/).
+
+Philosopher can be downloaded from the GitHub repo [here](https://github.com/Nesvilab/philosopher/releases).
+
+Please fetch IonQuant [here](https://msfragger.arsci.com/ionquant/) and copy and paste it into the tools subdirectory.
+
+```shell e.g Philosopher
+$ cd fragpipe/tools
+
+$ wget https://github.com/Nesvilab/philosopher/releases/download/v5.0.0/philosopher_v5.0.0_linux_amd64.zip
+
+$ unzip philosopher_v5.0.0_linux_amd64.zip
+```
+
+Your FragPipe tools subdirectory should then look similar to...
+```shell
+[schereme@ddcode-srv2 testing]$ ls -lth binaries/fragpipe_20_0/tools/
+total 202M
+-rwxr-xr-x. 1 username root 1.5K May 31  2023 batmass-consumer.jar
+-rwxr-xr-x. 1 username root  39M May 31  2023 batmass-io-1.30.0.jar
+-rwxr-xr-x. 1 username root 2.2M May 31  2023 commons-math3-3.6.1.jar
+-rwxr-x---. 1 username root  16M Feb 23 10:36 IonQuant-1.10.12.jar
+drwxr-xr-x. 3 username root 4.0K May 31  2023 MSFragger-4.0
+-rwxr-xr-x. 1 username root  31K May 31  2023 msfragger_pep_split.py
+drwx------. 2 username root   80 Nov  8 16:40 philosopher_v5.1.0_linux_amd64
+drwxr-xr-x. 2 username root   58 May 31  2023 PTMProphet
+...
+```
+
+### Install Mono (required for reading Thermo .raw files on Linux and MacOS)
+
+Mono is required to read and process Thermo Fisher RAW files according to the [documentation](https://mobiusklein.github.io/ms_deisotope/docs/_build/html/data_source/formats.html#thermo-fisher-raw).
 Installation instruction for mono could be found [here](https://www.mono-project.com/download/stable/#download-lin) for the various operating systems.
 
-### e.g. macOS
+On macOS for example you can use brew:
 ```shell
-brew install mono
+$ brew install mono
 ```
+
+On CentOS for example you can use dnf once the Mono repository is enabled:
+```shell
+$ sudo dnf install mono-complete
+# OR if you need to disable GPG checks
+$ sudo dnf --nogpgcheck install mono-complete
+```
+
+### Install FragPipe (required for rTEL only)
+
+Read chapter [Software Requirements rTEL](#software-requirements-rtel).
 
 ## Quick start
 ```bash
-python -m deTEL # To run rTEL/eTEL/mTEL with GUI
+# To run rTEL/eTEL/mTEL with GUI
+python -m deTEL
 
-# To run rTEL with command line
-python -m deTEL rTEL deTEL/tests/resources/s228c_orf_aa_decoys.fasta deTEL/tests/resources/RAW/PXD018591
+# To run rTEL from command line (CLI: command line interface)
+export USE_CLI=True PATH="$PATH:<fragpipe-install-dir>/bin"
+python -m deTEL rTEL deTEL/tests/resources/s228c_orf_aa_decoys.fasta <path-to-the-raw-file-folder>/PXD018591
 
-# To run eTEL with command line
-python -m deTEL eTEL -f deTEL/tests/resources/s228c_orf_cds.fasta -psm deTEL/tests/resources/psm.tsv -o deTEL/tests/output -decoy rev_ -p substitutions -tol 0.005
+# To run eTEL from command line without the report generation step
+export USE_CLI=True
+python -m deTEL eTEL -f deTEL/tests/resources/s228c_orf_cds.fasta -psm deTEL/tests/resources/psm.tsv -s deTEL/tests/resources/RAW/PXD018591/output -o deTEL/tests/resources/RAW/PXD018591/etel_output -decoy rev_ -p PXD011051 -tol 0.005
 
-# To run mTEL with command line
+# To run eTEL from command line including the report generation
+export USE_CLI=True
+python -m deTEL eTEL --generate-report -f deTEL/tests/resources/s228c_orf_cds.fasta -psm deTEL/tests/resources/psm.tsv -s deTEL/tests/resources/RAW/PXD018591/output -o deTEL/tests/resources/RAW/PXD018591/etel_output -p PXD011051
+
+# To run mTEL from command line
 python -m deTEL mTEL -f deTEL/tests/resources/results_ionquant2 -r deTEL/tests/resources/tRNA_count/yeast_tRNA_count.csv -o deTEL/tests/output -s 250 -p 100 -c 4.2e-17 -t 10 -b 100 -nb -1 -a n
 ```
 
@@ -94,9 +180,11 @@ rTEL reveals FDR controlled mass-shifts between expected and observed peptides, 
 
 Please make sure you have the following software stack installed before running rTEL.
 
-* Python version 3.7+
-* [FragPipe](https://fragpipe.nesvilab.org/) version 17.0+
-* Java JDK/JRE version 1.8+
+* Python version 3.9+
+* [FragPipe](https://fragpipe.nesvilab.org/) version 17.0+, preferable version 21.1
+  * [MSFragger](http://msfragger-upgrader.nesvilab.org/upgrader/) version 3.4+, preferable version 4.0
+  * [Philosopher](https://github.com/Nesvilab/philosopher/releases)
+  * Java JDK/JRE 9+ or Java OpenJDK
 
 #### A few note about FragPipe
 
@@ -104,7 +192,7 @@ For rTEL to work, you require a functional installation of FragPipe. rTEL is jus
 So if any combination of the FragPipe tools, like for instance MSFragger version 4.4.0 and IonQuant version 1.7.16, do not
 support each other, then rTEL won't function as well.
 
-**Please note** that since FragPipe version 18.0, a Java version of 9+ is required. For more information on FragPipe requirements,
+**Please note** that since FragPipe version 18.0, a Java version of 9+ is required. For more information on FragPipe installation requirements,
 please have a look at the individual FragPipe release notes [here](https://github.com/Nesvilab/FragPipe/releases).
 
 The FragPipe installation directory has the following structure:
@@ -116,7 +204,8 @@ drwxr-xr-x@ lib
 drwxr-xr-x@ tools
 drwxr-xr-x@ workflows
 ```
-This applies for the following FragPipe versions: 17.0+, including the latest version 20.0.
+This applies for the following FragPipe versions: 17.0+, including the latest version 21.1.
+Please do not change this structure. Any changes will result in rTEL not functioning properly.
 
 If you are using the FragPipe GUI for installing external tools like MSFragger, Philosopher or IonQuant automatically,
 then it will install these tools by default into the sub folder called 'tools'.
@@ -129,8 +218,8 @@ binaries % ls -l fragpipe/tools
 drwxr-xr-x@ diann 
 drwxr-xr-x@ diann_so
 drwxr-xr-x@ fasta
-drwxr-xr-x@ MSFragger-3.4
-drwxr-xr-x@ philosopher_v4.4.0_linux_amd64
+drwxr-xr-x@ MSFragger-4.0
+drwxr-xr-x@ philosopher_v5.1.0_linux_amd64
 drwxr-xr-x@ speclib
 ...
 ```
@@ -140,20 +229,20 @@ drwxr-xr-x@ speclib
 We have successfully tested rTEL internally with the following software versions on a Debian 10 operating system
 and Windows 10:
 
-| Software                                                  | Version                                  |
-|-----------------------------------------------------------|------------------------------------------|
-| Python                                                    | 3.7+ specifically 3.8 & 3.11             |
-| Java OpenJDK                                              | 11.0.21 2023-10-17                       |
-| Java Oracle                                               | 8, 9                                     |
-| [FragPipe](https://fragpipe.nesvilab.org/)                | 17.0, 17.1, 18.0, 20.0                   |
-| [MSFragger](https://msfragger.nesvilab.org/)              | 3.4, 3.5                                 |
-| [Philosopher](https://philosopher.nesvilab.org/)          | 4.1.0, 4.2.1, 4.2.2, 4.3.0, 4.4.0, 5.0.0 |
-| [IonQuant](https://github.com/Nesvilab/IonQuant)          | 1.7.16, 1.7.17, 1.8.0, 1.98              |
-| [Crystal-C](https://github.com/Nesvilab/Crystal-C)        | 1.4.2                                    |
-| [PTM-Shepherd](https://github.com/Nesvilab/PTM-Shepherd)  | 1.2.6                                    |
-| batmass-io                                                | 1.23.6                                   |
-| grppr                                                     | 0.3.23                                   |
-| commons-math3                                             | 3.6.1                                    |
+| Software                                                  | Version                                         |
+|-----------------------------------------------------------|-------------------------------------------------|
+| Python                                                    | 3.8+ specifically 3.8 & 3.11                    |
+| Java OpenJDK                                              | 11.0.21 2023-10-17                              |
+| Java Oracle                                               | 8, 9                                            |
+| [FragPipe](https://fragpipe.nesvilab.org/)                | 17.0, 17.1, 18.0, 20.0, 21.1                    |
+| [MSFragger](https://msfragger.nesvilab.org/)              | 3.4, 3.5, 4.0                                   |
+| [Philosopher](https://philosopher.nesvilab.org/)          | 4.1.0, 4.2.1, 4.2.2, 4.3.0, 4.4.0, 5.0.0, 5.1.0 |
+| [IonQuant](https://github.com/Nesvilab/IonQuant)          | 1.7.16, 1.7.17, 1.8.0, 1.9.8, 1.10.12           |
+| [Crystal-C](https://github.com/Nesvilab/Crystal-C)        | 1.4.2, 1.5.2                                    |
+| [PTM-Shepherd](https://github.com/Nesvilab/PTM-Shepherd)  | 1.2.6, 2.0.6                                    |
+| batmass-io                                                | 1.23.6, 1.30.0                                  |
+| grppr                                                     | 0.3.23                                          |
+| commons-math3                                             | 3.6.1                                           |
 
 Combinations of Philosopher and IonQuant versions which are compatible:
 
@@ -163,7 +252,8 @@ Combinations of Philosopher and IonQuant versions which are compatible:
 | 4.2.2       | 1.7.30+, 1.8.0    |
 | 4.3.0       | 1.8.0             |
 | 4.4.0       | 1.8.0             |
-| 5.0.0       | 1.98              |
+| 5.0.0       | 1.9.8             |
+| 5.1.0       | 1.10.12           |
 
 **Please note** that we have encountered issue with the combination of Philosopher version 4.3.0+ and IonQuant versions
 1.7.17 and 1.7.18. We recommend to use IonQuant version 1.8.0 or higher with Philosopher version 4.3.0+. If in doubt please
@@ -208,6 +298,7 @@ python -m deTEL rTEL deTEL/tests/resources/s228c_orf_aa_decoys.fasta deTEL/tests
 * -cd: Folder, which contains the configuration files for MSFragger, Crystal-C and PTM-Shepherd (open_search_params, crystal-c.params and shepherd.config)
 * -fp: Folder containing the fragpipe binary
 * -gc: Turns on configuration template generation mode
+* -iq: Turns on MS1 precursor intensity-based quantification
 * -v: Turns on verbosity
 
 ### Example commands
@@ -260,15 +351,17 @@ The output of eTEL can directly be used to fit the mTEL model [(see: multinomial
 
 Please make sure you have the following software stack installed before running eTEL.
 
-* Python version 3.7+
+* Python version 3.8+
 
 ## Command line options
 * -f: Fasta file of coding sequences located, matching the amino acid sequenes used for the open search.
 * -psm: path to psm.tsv file created by the open search (by philosopher).
 * -s: Folder to which output files are writen.
+* -o: Output folder
 * -p: Prefix used for output files
 * -decoy: identification prefix of decoy sequences (default: rev_)
 * -tol: m/z tolerance, used to filter DP–BP couples that resemble substitutions and exclude pairs that resemble known PTM (default: 0.005)
+* -gr: Option to generate a full dataset report, including plots for visualising the results
 
 ## Example
 The below command will detect substitutions in the specified ```psm.tsv``` created by the open search. 
@@ -276,6 +369,13 @@ Since we may have one experiment and want to collect all files in a common folde
 
 ```bash
 python -m deTEL eTEL -f project/fasta/s228c_orf_cds.fasta -psm project/open_search_experiment1/psm.tsv -o project/results -p Experiment1
+```
+
+If you would like to generate a full dataset report, including plots for visualising the results, then please use the **--generate-report** option
+provided:
+
+```bash
+python -m deTEL eTEL --generate-report -f project/fasta/s228c_orf_cds.fasta -psm project/open_search_experiment1/psm.tsv -o project/results -p Experiment1
 ```
 
 # multinomial Translation Error Landscape: mTEL
@@ -287,7 +387,7 @@ mTEL is based on the competition of tRNAs and estimates affinity parameters betw
 
 Please make sure you have the following software stack installed before running mTEL.
 
-* Python version 3.7+
+* Python version 3.8+
 
 ## Command line options mTEL
 * -f: Folder with codon_count and error files.

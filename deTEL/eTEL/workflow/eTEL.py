@@ -308,7 +308,7 @@ def parse_args(args):
         dest="tol",
         required=False,
         help="m/z tolerance, used to filter DP–BP couples that resemble substitutions "
-        "and exclude pairs that resemble known PTM",
+        "and exclude pairs that resemble known PTM (default: 0.005)",
         default=0.005,
         type=float,
     )

@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
 import pandas as pd
 
+from deTEL.eTEL import CsvFileOutputColumnNames
+
 
 @dataclass
 class DataSet:
@@ -82,7 +84,7 @@ class DataSet:
         subs_per_codon = subs.sum(axis=1)
         # need loop since they are not in the same order, maybe sorting instead?
         for codon in counts.index:
-            correct_incorporated = counts.at[codon, 'Base_count'] - subs_per_codon.loc[codon]
+            correct_incorporated = counts.at[codon, CsvFileOutputColumnNames.BASE_COUNT] - subs_per_codon.loc[codon]
             subs.at[codon, self.ONE_TO_THREE[self.CODONTABLE[codon]]] = int(correct_incorporated)
 
         return subs.astype('int32')

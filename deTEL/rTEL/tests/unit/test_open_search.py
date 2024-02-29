@@ -1,8 +1,10 @@
 from pathlib import Path, PosixPath
+from unittest.mock import patch
 
 import pytest
 
-from deTEL.rTEL.open_search import OpenSearchRunner
+from deTEL.rTEL import SequenceType
+from deTEL.rTEL.open_search import OpenSearchRunner, determine_sequence_type
 
 
 @pytest.mark.parametrize(
@@ -16,14 +18,23 @@ from deTEL.rTEL.open_search import OpenSearchRunner
             "/home/username/fragpipe/tools/philosopher/:/home/username/fragpipe/bin/:/usr/local/openjdk-11/bin:/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
             "/home/username/fragpipe",
         ),
+        (
+            "/usr/local/openjdk-11/bin:/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/home/username/detelpy/testing/binaries/fragpipe_21_1/bin",
+            "/home/username/detelpy/testing/binaries/fragpipe_21_1",
+        ),
     ],
 )
-def test_read_system_paths_should_return_single_fragpipe_path(system_paths, expected_result):
+@patch("pathlib.Path.iterdir")
+@patch("pathlib.Path.exists")
+def test_read_system_paths_should_return_single_fragpipe_path(mock_path_exists, mock_path_iterdir, system_paths, expected_result):
     """Test 'read_system_paths' method should succeed and return expected result."""
     # ... given
     # ... a system path
+    # ... several calls mocked
 
     # when ... we call `read_system_paths()`
+    mock_path_exists.return_value = True
+    mock_path_iterdir.return_value = iter([Path("bin"), Path("lib"), Path("tools")])
     actual: Path = OpenSearchRunner().read_system_paths(system_paths)
 
     # then ... the correct result should be returned
@@ -76,4 +87,22 @@ def test_determine_tool_paths(fragpipe_install_folder, expected_result):
     actual: dict = OpenSearchRunner().determine_tool_paths(fragpipe_install_folder)
 
     # then ... the correct result should be returned
+    assert actual == expected_result
+
+
+@pytest.mark.parametrize(
+    "fasta_input_file, expected_result",
+    [
+        (
+            Path("deTEL/tests/resources/s228c_orf_aa_decoys.fasta"),
+            SequenceType.PEPTIDE
+        ),
+(
+            Path("deTEL/tests/resources/s228c_orf_cds.fasta"),
+            SequenceType.NUCLEOTIDE
+        ),
+    ],
+)
+def test_determine_sequence_type(fasta_input_file, expected_result):
+    actual = determine_sequence_type(fasta_input_file)
     assert actual == expected_result
