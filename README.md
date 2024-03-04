@@ -362,6 +362,7 @@ Please make sure you have the following software stack installed before running 
 * -decoy: identification prefix of decoy sequences (default: rev_)
 * -tol: m/z tolerance, used to filter DP–BP couples that resemble substitutions and exclude pairs that resemble known PTM (default: 0.005)
 * -gr: Option to generate a full dataset report, including plots for visualising the results
+* -r: Option for specifying the mass spec RAW file location (optional). Please note that, by default eTEL expects the RAW files to be present in the parent folder of the given open search output folder (-s option).
 
 ## Example
 The below command will detect substitutions in the specified ```psm.tsv``` created by the open search. 

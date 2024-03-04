@@ -326,6 +326,13 @@ def parse_args(args):
         default=False,
         action="store_true",
     )
+    parser.add_argument(
+        "-r",
+        dest="raw_file_location",
+        help="Mass spec RAW file location (optional). Please note that, by default eTEL expects the RAW files to "
+             "be present in the parent folder of the given open search output folder (-s option).",
+        metavar="DIR",
+    )
     return parser.parse_args(args), parser
 
 
@@ -356,6 +363,13 @@ class ETelRunner(object):
         logger.info(f"Output folder: {args.output_folder}")
         logger.info(f"Output file prefix: {args.prefix}")
         logger.info(f"M/Z tolerance: {args.tol}")
+        # Please note: The assumption made is that the open_search output folder will always be written into the RAW file folder by open_search
+        raw_file_folder_path: Path = (
+            Path(args.raw_file_location)
+            if args.raw_file_location
+            else Path(args.open_search_output).parent
+        )
+        logger.info(f"Raw file location: {raw_file_folder_path}")
         logger.info(
             "--------------------------------------------------------------------"
         )
@@ -368,8 +382,6 @@ class ETelRunner(object):
         decoy_prefix = args.decoy
         output_prefix = args.prefix
         open_search_output_path = Path(args.open_search_output)
-        # Please note: The assumption made is that the open_search output folder will always be written into the RAW file folder by open_search
-        raw_file_folder_path = open_search_output_path.parent
 
         ms_diff_dict = get_mass_substitution_dict()
         codons = get_codons()
@@ -505,8 +517,11 @@ class ETelRunner(object):
 
         logger.info("Calculating protein and peptide error rates...")
         tic = time.perf_counter()
-        psm_subs["intensity_based_error_rate"] = psm_subs[CsvFileOutputColumnNames.INTENSITY] / (
-            psm_subs[CsvFileOutputColumnNames.INTENSITY] + psm_subs["avg_base_intensity"]
+        psm_subs["intensity_based_error_rate"] = psm_subs[
+            CsvFileOutputColumnNames.INTENSITY
+        ] / (
+            psm_subs[CsvFileOutputColumnNames.INTENSITY]
+            + psm_subs["avg_base_intensity"]
         )
         # peptide count
         psm_pc = pd.DataFrame.from_dict(clt.Counter(psm_df["Protein"]), orient="index")

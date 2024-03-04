@@ -90,6 +90,8 @@ def test_etel_with_generate_report_option_should_succeed(
             "-s",
             "deTEL/tests/fixtures/PXD018591/rtel_output",
             "--generate-report",
+            "-r",
+            "deTEL/tests/fixtures/PXD018591",
         ]
     )
     # then ... the correct logs should be written

@@ -51,6 +51,11 @@ def main():
                                 "and exclude pairs that resemble known PTM (default: 0.005)", default=0.005, gooey_options=item_default)
     eTEL_args.add_argument("-gr", "--generate-report", default=False, help="Option to generate a full dataset report.",
                            action="store_true")
+    eTEL_args.add_argument("-r", dest="raw_file_location", required=False,
+                           help="Mass spec RAW file location (optional). Please note that, by default eTEL expects the "
+                                "RAW files to be present in the parent folder of the given open search output folder "
+                                "(-s option).",
+                           metavar="DIR", widget="DirChooser", gooey_options=item_default)
     eTEL_args.add_argument("-TEST", dest="test", required=False,
                            help="For testing only: use only <X> files", default=-1, gooey_options=item_default)
 
