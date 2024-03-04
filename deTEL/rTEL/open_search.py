@@ -2,6 +2,7 @@
 import argparse
 import copy
 import fileinput
+import functools
 import glob
 import logging
 import os.path
@@ -88,6 +89,25 @@ def determine_sequence_type(fasta_input_file: str) -> SequenceType:
                 result = SequenceType.NUCLEOTIDE
                 break
     return result
+
+
+def touch_flag_files(step_name: str, item: int):
+    def decorator_touch_flag_files(func):
+        cwd = Path.cwd()
+        lock_flag_file: Path = cwd / f"step-{item}-{step_name}-lock"
+        lock_flag_file.touch()
+
+        @functools.wraps(func)
+        def wrapper_touch_file(*args, **kwargs):
+            return_value = func(*args, **kwargs)
+            os.remove(lock_flag_file)
+            success_flag_file: Path = cwd / f"step-{item}-{step_name}-success"
+            success_flag_file.touch()
+            return return_value
+
+        return wrapper_touch_file
+
+    return decorator_touch_flag_files
 
 
 class OpenSearchRunner(object):
@@ -226,7 +246,7 @@ class OpenSearchRunner(object):
                 self.step_run_ptm_shepherd(shepherd_config_file_path, tool_paths)
 
                 if is_ionquant:
-                    self.step_run_ion_quant(
+                    self.step_run_ionquant(
                         raw_file_location_folder=raw_file_location_folder,
                         psm_file_path=psm_file_path,
                         num_threads=num_threads,
@@ -245,6 +265,7 @@ class OpenSearchRunner(object):
                     source=raw_file_location_folder, dst=output_folder
                 )
 
+    @touch_flag_files(step_name="prep-opensearch-config", item=2)
     def step_prepare_opensearch_config_file(
         self, config_file: Path, fasta_input_file: str, num_threads: int
     ) -> None:
@@ -265,6 +286,7 @@ class OpenSearchRunner(object):
                     new_line = line
                 print(new_line, end="")  # noqa: T201
 
+    @touch_flag_files(step_name="prepare_shepherd_config_file", item=15)
     def step_prepare_shepherd_config_file(
         self,
         config_file: Path,
@@ -293,6 +315,7 @@ class OpenSearchRunner(object):
                     new_line = line
                 print(new_line, end="")  # noqa: T201
 
+    @touch_flag_files(step_name="prep-crystalc-config-file", item=7)
     def step_prepare_crystalc_config_file(
         self,
         config_file: Path,
@@ -324,6 +347,7 @@ class OpenSearchRunner(object):
                     new_line = line
                 print(new_line, end="")  # noqa: T201
 
+    @touch_flag_files(step_name="prep-output-folder", item=1)
     def step_prepare_output_folder(self, output_folder: Path) -> None:
         """Make sure that the provided output folder does exist and create it if needed."""
         self.logger.info("Step: Preparing output folder...")
@@ -363,6 +387,7 @@ class OpenSearchRunner(object):
         self.logger.info("Step: Cleaning up workspace ...")
         self.run_subprocess([f"{tool_path}", "workspace", "--clean", "--nocheck"])
 
+    @touch_flag_files(step_name="init-workspace", item=3)
     def step_init_workspace(self, tool_path: Path):
         """Initialise the Philosopher workspace.
         Command: philosopher workspace --init --nocheck
@@ -372,6 +397,7 @@ class OpenSearchRunner(object):
         self.logger.info("Step: Initialising workspace...")
         self.run_subprocess([f"{tool_path}", "workspace", "--init", "--nocheck"])
 
+    @touch_flag_files(step_name="run-msfragger", item=5)
     def step_run_msfragger(
         self, config_file_path: Path, raw_files: List[str], tool_path: Path
     ):
@@ -402,6 +428,7 @@ class OpenSearchRunner(object):
             + raw_files
         )
 
+    @touch_flag_files(step_name="find-raw-files", item=4)
     def step_find_raw_files(self, raw_file_location_folder: Path) -> List[str]:
         """Please note that Path like objects will be converted into strings.
 
@@ -461,6 +488,7 @@ class OpenSearchRunner(object):
                 if not destination.exists():
                     source_file.replace(destination)
 
+    @touch_flag_files(step_name="run-crystalc", item=8)
     def step_run_crystalc(
         self, config_file_path: Path, pep_xml_files: List[Path], tool_paths: dict
     ):
@@ -500,7 +528,8 @@ class OpenSearchRunner(object):
             ]
             self.run_subprocess(cmd)
 
-    def step_run_find_command(self, folder: Path, file_suffix: str) -> List[Path]:
+    @staticmethod
+    def step_run_find_command(folder: Path, file_suffix: str) -> List[Path]:
         """Generic function for finding files with a specific suffix within the provided folder."""
         return [
             item
@@ -520,6 +549,7 @@ class OpenSearchRunner(object):
         result_files = glob.glob(str(folder / pattern))
         return [Path(item) for item in result_files]
 
+    @touch_flag_files(step_name="prep-output-folder", item=6)
     def step_find_msfragger_output_files(self, raw_file_location_folder: Path):
         """Find MSFragger output files.
 
@@ -534,6 +564,7 @@ class OpenSearchRunner(object):
         )
         return msfragger_tsv_files, msfragger_pep_xml_files
 
+    @touch_flag_files(step_name="run-peptideprophet", item=9)
     def step_run_peptideprophet(
         self, tool_path: Path, input_files: List[Path], fasta_input_file: str
     ):
@@ -565,6 +596,7 @@ class OpenSearchRunner(object):
             + [f"{item}" for item in input_files]
         )
 
+    @touch_flag_files(step_name="rewrite_pepxml", item=10)
     def step_rewrite_pepxml(
         self,
         interact_path: Path,
@@ -605,6 +637,7 @@ class OpenSearchRunner(object):
                 + [f"{item}" for item in uncalibrated_mzml_files]
             )
 
+    @touch_flag_files(step_name="run-protein-prophet", item=11)
     def step_run_protein_prophet(self, tool_path: Path, interact_path: Path):
         """
         Command: philosopher proteinprophet --maxppmdiff 2000000 --output combined $interact_path
@@ -625,6 +658,7 @@ class OpenSearchRunner(object):
             ]
         )
 
+    @touch_flag_files(step_name="run-db-annotate", item=12)
     def step_run_db_annotate(self, tool_path: Path, fasta_input_file: str):
         """
         Command: philosopher database --annotate $database_name --prefix rev_
@@ -644,6 +678,7 @@ class OpenSearchRunner(object):
             ]
         )
 
+    @touch_flag_files(step_name="run-filtering", item=13)
     def step_run_filtering(
         self, tool_path: Path, output_folder: Path, combined_path: Path
     ):
@@ -672,6 +707,7 @@ class OpenSearchRunner(object):
         ]
         self.run_subprocess(cmd)
 
+    @touch_flag_files(step_name="run-report", item=14)
     def step_run_report(self, tool_path: Path):
         """
         Command: philosopher report --decoys
@@ -896,6 +932,7 @@ class OpenSearchRunner(object):
         else:
             self.logger.info("All initial checks passed successfully!")
 
+    @touch_flag_files(step_name="run-ptm-shepherd", item=16)
     def step_run_ptm_shepherd(self, config_file_path, tool_paths: dict):
         """
         Command: java -Dbatmass.io.libs.thermo.dir=${MSFRAGGER_DIR}ext/thermo -cp ${PTMSHEPHERD}:${BATMASS_IO}:${COMMONS_MATH} edu.umich.andykong.ptmshepherd.PTMShepherd ${configs_dir}shepherd.config
@@ -920,7 +957,8 @@ class OpenSearchRunner(object):
             ]
         )
 
-    def step_run_ion_quant(
+    @touch_flag_files(step_name="run-ionquant", item=17)
+    def step_run_ionquant(
         self,
         raw_file_location_folder: Path,
         psm_file_path: Path,
