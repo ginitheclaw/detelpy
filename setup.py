@@ -20,7 +20,15 @@ setup(
     author='Cedric Landerer',
     author_email='landerer@mpi-cbg.de',
     license='BSD',
-    packages=['deTEL', 'deTEL.eTEL', 'deTEL.mTEL', 'deTEL.rTEL', 'utility', 'common'],
+    packages=[
+        'deTEL', 'deTEL.eTEL', 'deTEL.eTEL.workflow', 'deTEL.mTEL', 'deTEL.rTEL', 'deTEL.rTEL.configs', 'utility',
+        'common'
+    ],
+    package_data={
+        "deTEL": ["tRNA_count/*"],
+        "deTEL.rTEL.configs": ["*.params", "*.config"],
+        "deTEL.eTEL.workflow": ["*.csv", "*.html", "templates/*"],
+    },
     include_package_data=True,
     install_requires=['pandas~=1.5.3',
                       'numpy~=1.26.3',
