@@ -38,7 +38,8 @@ def main():
     eTEL_args.add_argument("-psm", dest="psm", required=True,
                            help="psm.tsv produced by Philosopher", metavar="FILE", widget="FileChooser", gooey_options=item_default)
     eTEL_args.add_argument("-s", dest="open_search_output", required=True,
-                           help="Absolute path to the open_search/rTEL output folder.", metavar="DIR")
+                           help="Absolute path to the open_search/rTEL output folder.", metavar="DIR",
+                           widget="DirChooser", gooey_options=item_default)
     eTEL_args.add_argument("-o", dest="output_folder", required=True,
                            help="Output folder", metavar="DIR",
                            type=lambda x: prep_folder(x), widget="DirChooser", gooey_options=item_default)
@@ -56,8 +57,6 @@ def main():
                                 "RAW files to be present in the parent folder of the given open search output folder "
                                 "(-s option).",
                            metavar="DIR", widget="DirChooser", gooey_options=item_default)
-    eTEL_args.add_argument("-TEST", dest="test", required=False,
-                           help="For testing only: use only <X> files", default=-1, gooey_options=item_default)
 
     mTEL_runner = subs.add_parser("mTEL", prog="mTEL")
     mTEL_args = mTEL_runner.add_argument_group("mTEL", description="mTEL uses observed translation errors \nto estimate a multinomial translation error landscape.", gooey_options=item_default)
