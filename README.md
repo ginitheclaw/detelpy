@@ -2,12 +2,13 @@
 
 ## Table of content
 1. [detecting Translation Error Landscape: deTEL](#detecting-translation-error-landscape-detel-)
-   1. [detelpy is available on PyPI](#detelpy-is-available-on-pypi)
-   2. [detelpy is also installable from source](#detelpy-is-also-installable-from-source)
-   3. [Install external requirements (required for rTEL and eTEL only)](#install-external-requirements-required-for-rTEL-and-eTEL-only)
+   1. [Supported Operating Systems](#supported-operating-systems)
+   2. [detelpy is available on PyPI](#detelpy-is-available-on-pypi)
+   3. [detelpy is also installable from source](#detelpy-is-also-installable-from-source)
+   4. [Install external requirements (required for rTEL and eTEL only)](#install-external-requirements-required-for-rTEL-and-eTEL-only)
       1. [Install Mono (required for Thermo .raw file reading on Linux and MacOS)](#install-mono-required-for-reading-thermo-raw-files-on-linux-and-MacOS)
       2. [Install FragPipe (required for rTEL only)](#install-fragpipe-required-for-rTEL-only)
-   4. [Quick start](#quick-start)
+   5. [Quick start](#quick-start)
 2. [rTEL](#rtel)
     1. [Installation instructions](#installation-instructions)
        1. [Software Requirements rTEL](#software-requirements-rtel)
@@ -42,6 +43,19 @@ deTEL consists of two components:
 * eTEL detects translation errors in mass-spectrometry data and explores the empirical translation error landscape.
 * mTEL is a model fitted to the translation errors detected by eTEL and describes the multinomial translation error landscape and extends the empirical translation error landscape.
 deTELpy packages these components into an easy to use Python package.
+
+## Supported Operating Systems
+
+|      	| Linux 	| Windows 	| MacOS 	|
+|------	|-------	|---------	|-------	|
+| rTEL 	| [x]   	| [ ]     	| [ ]   	|
+| eTel 	| [x]   	| [x]     	| [x]   	|
+| mTel 	| [x]   	| [x]     	| [x]   	|
+
+Tested on:
+- macOS Ventura 13.4.1
+- AlmaLinux 9.3
+- Windows 10
 
 ## detelpy is available on PyPI
 
@@ -152,24 +166,48 @@ $ sudo dnf --nogpgcheck install mono-complete
 Read chapter [Software Requirements rTEL](#software-requirements-rtel).
 
 ## Quick start
+
+### Provided test data
+
+We provide an example test data set and example output files for our users, which can be use for testing or simply to look at. This also gives you the opportunity
+to run any of the 3 modules without the need to start with rTEL, which is the computationally very heavy module.
+
+Provided input files and folders:
+- **example_data/fasta/K12_MG1655_aa_decoys_contam.fasta:** Search database containing peptide sequences and decoys/reverse sequences
+- **example_data/fasta/K12_MG1655_cds.fasta:** Fasta file of coding sequences located, matching the amino acid sequences used for the open search 
+- **example_data/PXD011051:** RAW file folder downloaded from PRIDE containing 3 Thermo Fisher RAW files
+- **example_data/PXD011051/rtel_output_fragpipe_v21_1/psm.tsv:** output file created by the rTEL/open search (by philosopher)
+- **example_data/ecoli_tRNA_count.csv:** tRNA count file
+
+Provided output files and folders:
+- **example_data/PXD011051/etel_output/PXD011051_substitution_errors.csv:** Substitution errors, CSV formatted
+- **example_data/PXD011051/etel_output/PXD011051_peptide_counts.csv:** Peptide counts, CSV formatted
+- **example_data/PXD011051/etel_output/PXD011051_codon_counts.csv:** Codon counts, CSV formatted
+- **example_data/PXD011051/etel_output/report/PXD011051.html:** Visual representation of the analysis results, HTML formatted
+
+Please download the compressed archive from here, unzip it and run the following commands from the terminal.
+
 ```bash
+unzip 20240307_detelpy_example_data.zip
+
 # To run rTEL/eTEL/mTEL with GUI
 python -m deTEL
 
 # To run rTEL from command line (CLI: command line interface)
-export USE_CLI=True PATH="$PATH:<fragpipe-install-dir>/bin"
-python -m deTEL rTEL deTEL/tests/resources/s228c_orf_aa_decoys.fasta <path-to-the-raw-file-folder>/PXD018591
+export USE_CLI=True
+export PATH="$PATH:<fragpipe-install-dir>/bin"
+python -m deTEL rTEL example_data/fasta/K12_MG1655_aa_decoys_contam.fasta example_data/PXD011051 -p output
 
 # To run eTEL from command line without the report generation step
 export USE_CLI=True
-python -m deTEL eTEL -f deTEL/tests/resources/s228c_orf_cds.fasta -psm deTEL/tests/resources/psm.tsv -s deTEL/tests/resources/RAW/PXD018591/output -o deTEL/tests/resources/RAW/PXD018591/etel_output -decoy rev_ -p PXD011051 -tol 0.005
+python -m deTEL eTEL -f example_data/fasta/K12_MG1655_cds.fasta -psm example_data/PXD011051/rtel_output_fragpipe_v21_1/psm.tsv -s example_data/PXD011051/output -o example_data/PXD011051/etel_output -decoy rev_ -p PXD011051 -tol 0.005
 
 # To run eTEL from command line including the report generation
 export USE_CLI=True
-python -m deTEL eTEL --generate-report -f deTEL/tests/resources/s228c_orf_cds.fasta -psm deTEL/tests/resources/psm.tsv -s deTEL/tests/resources/RAW/PXD018591/output -o deTEL/tests/resources/RAW/PXD018591/etel_output -p PXD011051
+python -m deTEL eTEL --generate-report -f example_data/fasta/K12_MG1655_cds.fasta -psm example_data/PXD011051/rtel_output_fragpipe_v21_1/psm.tsv -s example_data/PXD011051/output -o example_data/PXD011051/etel_output -p PXD011051
 
 # To run mTEL from command line
-python -m deTEL mTEL -f deTEL/tests/resources/results_ionquant2 -r deTEL/tests/resources/tRNA_count/yeast_tRNA_count.csv -o deTEL/tests/output -s 250 -p 100 -c 4.2e-17 -t 10 -b 100 -nb -1 -a n
+python -m deTEL mTEL -f example_data/PXD011051/output -r example_data/ecoli_tRNA_count.csv -o example_data/PXD011051/etel_output -s 250 -p 100 -c 4.2e-17 -t 10 -b 100 -nb -1 -a n
 ```
 
 # rTEL
@@ -355,7 +393,7 @@ Please make sure you have the following software stack installed before running 
 * Python version 3.8+
 
 ## Command line options
-* -f: Fasta file of coding sequences located, matching the amino acid sequenes used for the open search.
+* -f: Fasta file of coding sequences located, matching the amino acid sequences used for the open search.
 * -psm: path to psm.tsv file created by the open search (by philosopher).
 * -s: Folder to which output files are writen.
 * -o: Output folder
