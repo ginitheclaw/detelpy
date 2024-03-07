@@ -33,6 +33,7 @@
       1. [Normal run](#normal-run)
       2. [Bootstrapping datasets](#bootstrapping-datasets)
 5. [How to run deTEL on a cluster?](#how-to-run-detel-on-a-cluster)
+6. [How to containerisation rTEL?](#how-to-containerisation-rtel)
 
 # detecting Translation Error Landscape: deTEL 
 deTEL is a simple pipeline that allows for the exploration of translation errors in mass-spectrometry data.
@@ -410,7 +411,7 @@ We assume that the folder ```ecoli``` contains all needed pairs of ```*_codon_co
 A cell volume of 0.6e-18 is assumed for E. coli. We will collect 1000 samples after disgarding 1000 burn-in samples. 
 In total, this run will perform (1000 + 1000) * 10 = 20000 steps. The last 200 samples will be used to estimate the posterior distributions of the indivisual parameters.
 ```bash
-$ python -m deTEL mTEL -f ecoli -r tRNA_count/ecoli_tRNA_count.csv -c 0.6e-18 -o output/ecoli/ -s 1000 -p 200 -t 10 -b 1000
+$ python -m deTEL mTEL -f ecoli -r deTEL/tRNA_count/ecoli_tRNA_count.csv -c 0.6e-18 -o output/ecoli/ -s 1000 -p 200 -t 10 -b 1000
 ```
 
 ### Bootstrapping datasets
@@ -418,7 +419,7 @@ We can bootstrap datasets as they can show a high variability. This allows us to
 This run perfomes 20 resamplings with replacement of the datasets found in the folder ```yeast```, keeping the number of datasets constant.
 For each resampling, the model will collect 250 samples after 10 burn-in steps and perform a total of (250 + 10) * 20 = 5200. The last 100 samples of each run will be used to estimate the posterior mean.
 ```bash
-$ python -m deTEL mTEL -f yeast -r tRNA_count/yeast_tRNA_count.csv -c 4.2e-17 -o output/yeast/ -s 250 -p 100 -t 20 -b 10 -nb 20
+$ python -m deTEL mTEL -f yeast -r deTEL/tRNA_count/yeast_tRNA_count.csv -c 4.2e-17 -o output/yeast/ -s 250 -p 100 -t 20 -b 10 -nb 20
 ```
 
 # How to run deTEL on a cluster?
@@ -446,4 +447,34 @@ PREFIX=($(echo $PSM_FILE | cut -d '/' -f 3 | cut -d '_' -f 1))
 mkdir -p OUTPUT_FOLDER
 
 python3.10 -m deTEL eTEL -f ${FASTA} -psm ${PSM_FILE} -o ${OUTPUT_FOLDER} -p ${PREFIX}
+```
+
+# How to containerisation rTEL?
+
+## Building your Docker images
+
+Download FragPipe, MSFragger, Philosopher and IonQuant into a sub-directory called binaries for instance and adjust
+line 66 of the Dockerfile, which copies the binaries into the container.
+
+```shell
+ln 64: COPY binaries/fragpipe_v20 /fragpipe
+```
+
+```shell
+$ docker build . -f Dockerfile -t atplab/detelpy
+```
+
+## Run your image as a container
+
+```shell
+$ docker run atplab/detelpy
+
+e.g.
+$ docker run -v ./test_data/fasta/s228c_orf_aa_decoys.fasta:/app/inputs/s228c_orf_aa_decoys.fasta -v ./test_data/PXD018591/:/app/inputs/PXD018591/ atplab/detelpy /app/inputs/s228c_orf_aa_decoys.fasta /app/inputs/PXD018591 -p output3 
+```
+
+## Create an interactive bash shell in the container
+
+```shell
+$ docker run -it --entrypoint sh atplab/detelpy
 ```
