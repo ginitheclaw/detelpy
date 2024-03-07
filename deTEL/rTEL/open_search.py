@@ -93,16 +93,21 @@ def determine_sequence_type(fasta_input_file: str) -> SequenceType:
 
 def touch_flag_files(step_name: str, item: int):
     def decorator_touch_flag_files(func):
-        cwd = Path.cwd()
-        lock_flag_file: Path = cwd / f"step-{item}-{step_name}-lock"
-        lock_flag_file.touch()
 
         @functools.wraps(func)
         def wrapper_touch_file(*args, **kwargs):
+            output_folder = kwargs["output_folder"] if "output_folder" in kwargs else None
+            lock_flag_file = None
+            if output_folder:
+                lock_flag_file: Path = output_folder / f"step-{item}-{step_name}-lock"
+                lock_flag_file.touch()
+
             return_value = func(*args, **kwargs)
-            os.remove(lock_flag_file)
-            success_flag_file: Path = cwd / f"step-{item}-{step_name}-success"
-            success_flag_file.touch()
+            if output_folder:
+                if lock_flag_file:
+                    os.remove(lock_flag_file)
+                success_flag_file: Path = output_folder / f"step-{item}-{step_name}-success"
+                success_flag_file.touch()
             return return_value
 
         return wrapper_touch_file
@@ -163,33 +168,34 @@ class OpenSearchRunner(object):
                     tool_paths,
                     config_dir_path,
                 )
-                self.step_prepare_output_folder(output_folder)
+                self.step_prepare_output_folder(output_folder=output_folder)
                 #
                 open_search_config_file_path = config_dir_path / "open_search.params"
                 crystalc_config_file_path = config_dir_path / "crystal-c.params"
                 shepherd_config_file_path = config_dir_path / "shepherd.config"
                 #
                 self.step_prepare_opensearch_config_file(
-                    open_search_config_file_path, fasta_input_file, num_threads
+                    open_search_config_file_path, fasta_input_file, num_threads, output_folder=output_folder
                 )
                 os.chdir(f"{working_directory}")  # Change current working directory
 
                 philosopher_exec: Path = tool_paths.get("philosopher") / "philosopher"
                 self.step_clean_up_workspace(philosopher_exec)
-                self.step_init_workspace(philosopher_exec)
+                self.step_init_workspace(philosopher_exec, output_folder=output_folder)
 
-                raw_files = self.step_find_raw_files(raw_file_location_folder)
+                raw_files = self.step_find_raw_files(raw_file_location_folder, output_folder=output_folder)
                 msfragger_exec: Path = tool_paths["msfragger-jar"]
                 self.step_run_msfragger(
                     config_file_path=open_search_config_file_path,
                     raw_files=raw_files,
                     tool_path=msfragger_exec,
+                    output_folder=output_folder
                 )
 
                 (
                     msfragger_tsv_files,
                     msfragger_pep_xml_files,
-                ) = self.step_find_msfragger_output_files(raw_file_location_folder)
+                ) = self.step_find_msfragger_output_files(raw_file_location_folder, output_folder=output_folder)
 
                 self.step_prepare_crystalc_config_file(
                     config_file=crystalc_config_file_path,
@@ -197,11 +203,13 @@ class OpenSearchRunner(object):
                     num_threads=num_threads,
                     raw_file_location=raw_file_location_folder,
                     output_location=working_directory,
+                    output_folder=output_folder
                 )
                 self.step_run_crystalc(
                     config_file_path=crystalc_config_file_path,
                     pep_xml_files=msfragger_pep_xml_files,
                     tool_paths=tool_paths,
+                    output_folder=output_folder
                 )
 
                 crystalc_output_files = self.step_run_find_command(
@@ -209,7 +217,7 @@ class OpenSearchRunner(object):
                 )
                 #
                 self.step_run_peptideprophet(
-                    philosopher_exec, crystalc_output_files, fasta_input_file
+                    philosopher_exec, crystalc_output_files, fasta_input_file, output_folder=output_folder
                 )
                 #
                 interact_path = working_directory / "interact.pep.xml"
@@ -221,18 +229,19 @@ class OpenSearchRunner(object):
                     fragpipe_install_folder,
                     tool_paths,
                     uncalibrated_mzml_files,
+                    output_folder=output_folder
                 )
 
-                self.step_run_protein_prophet(philosopher_exec, interact_path)
+                self.step_run_protein_prophet(philosopher_exec, interact_path, output_folder=output_folder)
 
-                self.step_run_db_annotate(philosopher_exec, fasta_input_file)
+                self.step_run_db_annotate(philosopher_exec, fasta_input_file, output_folder=output_folder)
 
                 combined_path = working_directory / "combined.prot.xml"
                 self.step_run_filtering(
-                    philosopher_exec, working_directory, combined_path
+                    philosopher_exec, working_directory, combined_path, output_folder=output_folder
                 )
 
-                self.step_run_report(philosopher_exec)
+                self.step_run_report(philosopher_exec, output_folder=output_folder)
 
                 self.step_clean_up_workspace(philosopher_exec)
 
@@ -242,8 +251,9 @@ class OpenSearchRunner(object):
                     fasta_input_file=fasta_input_file,
                     raw_file_location=raw_file_location_folder,
                     psm_file_path=psm_file_path,
+                    output_folder=output_folder
                 )
-                self.step_run_ptm_shepherd(shepherd_config_file_path, tool_paths)
+                self.step_run_ptm_shepherd(shepherd_config_file_path, tool_paths, output_folder=output_folder)
 
                 if is_ionquant:
                     self.step_run_ionquant(
@@ -254,6 +264,7 @@ class OpenSearchRunner(object):
                             f"{item}" for item in msfragger_pep_xml_files
                         ],
                         tool_paths=tool_paths,
+                        output_folder=output_folder
                     )
             except Exception as err:
                 self.logger.error("An unexpected error occurred.")
@@ -265,15 +276,16 @@ class OpenSearchRunner(object):
                     source=raw_file_location_folder, dst=output_folder
                 )
 
-    @touch_flag_files(step_name="prep-opensearch-config", item=2)
+    @touch_flag_files(step_name="prep-opensearch-config", item=1)
     def step_prepare_opensearch_config_file(
-        self, config_file: Path, fasta_input_file: str, num_threads: int
+        self, config_file: Path, fasta_input_file: str, num_threads: int, output_folder=None,
     ) -> None:
         """Prepare open search configuration file. Set path to input database and number of threads.
 
         :param config_file: Path to the pre-existing configuration to edit
         :param fasta_input_file: Database input file FASTA formatted.
         :param num_threads: Number of threads to be used for MSFragger.
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Preparing open search config file...")
         with fileinput.input(files=(config_file,), inplace=True) as f:
@@ -286,13 +298,14 @@ class OpenSearchRunner(object):
                     new_line = line
                 print(new_line, end="")  # noqa: T201
 
-    @touch_flag_files(step_name="prepare_shepherd_config_file", item=15)
+    @touch_flag_files(step_name="prepare_shepherd_config_file", item=14)
     def step_prepare_shepherd_config_file(
         self,
         config_file: Path,
         fasta_input_file: str,
         raw_file_location: Path,
         psm_file_path: Path,
+        output_folder=None
     ) -> None:
         """Prepare shepherd configuration file. Set path to input database, PSM formatted file and
         RAW file location.
@@ -301,6 +314,7 @@ class OpenSearchRunner(object):
         :param fasta_input_file: Database input file FASTA formatted.
         :param raw_file_location: Folder containing the RAW files downloaded from PRIDE.
         :param psm_file_path: PSM input file path.
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Preparing Shepherd config file...")
         with fileinput.input(files=(config_file,), inplace=True) as f:
@@ -315,7 +329,7 @@ class OpenSearchRunner(object):
                     new_line = line
                 print(new_line, end="")  # noqa: T201
 
-    @touch_flag_files(step_name="prep-crystalc-config-file", item=7)
+    @touch_flag_files(step_name="prep-crystalc-config-file", item=6)
     def step_prepare_crystalc_config_file(
         self,
         config_file: Path,
@@ -323,6 +337,7 @@ class OpenSearchRunner(object):
         num_threads: int,
         raw_file_location: Path,
         output_location: Path,
+        output_folder=None
     ) -> None:
         """Prepare CrystalC configuration file.
 
@@ -331,6 +346,7 @@ class OpenSearchRunner(object):
         :param num_threads: Number of threads used for the processing.
         :param raw_file_location: Folder containing the RAW files downloaded from PRIDE.
         :param output_location: Path to the output folder.
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Preparing CrystalC config file...")
         with fileinput.input(files=(config_file,), inplace=True) as f:
@@ -347,7 +363,6 @@ class OpenSearchRunner(object):
                     new_line = line
                 print(new_line, end="")  # noqa: T201
 
-    @touch_flag_files(step_name="prep-output-folder", item=1)
     def step_prepare_output_folder(self, output_folder: Path) -> None:
         """Make sure that the provided output folder does exist and create it if needed."""
         self.logger.info("Step: Preparing output folder...")
@@ -387,19 +402,20 @@ class OpenSearchRunner(object):
         self.logger.info("Step: Cleaning up workspace ...")
         self.run_subprocess([f"{tool_path}", "workspace", "--clean", "--nocheck"])
 
-    @touch_flag_files(step_name="init-workspace", item=3)
-    def step_init_workspace(self, tool_path: Path):
+    @touch_flag_files(step_name="init-workspace", item=2)
+    def step_init_workspace(self, tool_path: Path, output_folder=None):
         """Initialise the Philosopher workspace.
         Command: philosopher workspace --init --nocheck
 
         :param tool_path: Path to the Philosopher binary.
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Initialising workspace...")
         self.run_subprocess([f"{tool_path}", "workspace", "--init", "--nocheck"])
 
-    @touch_flag_files(step_name="run-msfragger", item=5)
+    @touch_flag_files(step_name="run-msfragger", item=4)
     def step_run_msfragger(
-        self, config_file_path: Path, raw_files: List[str], tool_path: Path
+        self, config_file_path: Path, raw_files: List[str], tool_path: Path, output_folder=None
     ):
         """
         Command:
@@ -408,6 +424,7 @@ class OpenSearchRunner(object):
         :param config_file_path: Relative path to config file
         :param raw_files: List of raw files
         :param tool_path: Path to the MSFragger binary.
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Running MSFragger...")
         self.run_subprocess(
@@ -428,11 +445,12 @@ class OpenSearchRunner(object):
             + raw_files
         )
 
-    @touch_flag_files(step_name="find-raw-files", item=4)
-    def step_find_raw_files(self, raw_file_location_folder: Path) -> List[str]:
+    @touch_flag_files(step_name="find-raw-files", item=3)
+    def step_find_raw_files(self, raw_file_location_folder: Path, output_folder=None) -> List[str]:
         """Please note that Path like objects will be converted into strings.
 
         :param raw_file_location_folder: Folder containing the RAW files downloaded from PRIDE.
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         :return: List of identified file paths - string formatted.
         """
         self.logger.info("Step: Identifying RAW files...")
@@ -488,9 +506,9 @@ class OpenSearchRunner(object):
                 if not destination.exists():
                     source_file.replace(destination)
 
-    @touch_flag_files(step_name="run-crystalc", item=8)
+    @touch_flag_files(step_name="run-crystalc", item=7)
     def step_run_crystalc(
-        self, config_file_path: Path, pep_xml_files: List[Path], tool_paths: dict
+        self, config_file_path: Path, pep_xml_files: List[Path], tool_paths: dict, output_folder=None
     ):
         """
         Command:
@@ -501,6 +519,7 @@ class OpenSearchRunner(object):
         :param config_file_path: Relative path to config file.
         :param pep_xml_files: List of pep_xml formatted files.
         :param tool_paths: Tool path dictionary.
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Running CrystalC...")
         msfragger_dir: Path = tool_paths["msfragger-dir"]
@@ -549,10 +568,11 @@ class OpenSearchRunner(object):
         result_files = glob.glob(str(folder / pattern))
         return [Path(item) for item in result_files]
 
-    @touch_flag_files(step_name="prep-output-folder", item=6)
-    def step_find_msfragger_output_files(self, raw_file_location_folder: Path):
+    @touch_flag_files(step_name="find-msfragger-output", item=5)
+    def step_find_msfragger_output_files(self, raw_file_location_folder: Path, output_folder=None):
         """Find MSFragger output files.
 
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         :return: 2 lists of files (TSV and pepXML formatted).
         :rtype: List, List
         """
@@ -564,9 +584,9 @@ class OpenSearchRunner(object):
         )
         return msfragger_tsv_files, msfragger_pep_xml_files
 
-    @touch_flag_files(step_name="run-peptideprophet", item=9)
+    @touch_flag_files(step_name="run-peptideprophet", item=8)
     def step_run_peptideprophet(
-        self, tool_path: Path, input_files: List[Path], fasta_input_file: str
+        self, tool_path: Path, input_files: List[Path], fasta_input_file: str, output_folder=None
     ):
         """
         Command: philosopher peptideprophet --nonparam --expectscore --decoyprobs --masswidth 1000.0 --clevel -2 --decoy rev_ --database $database_name --combine
@@ -574,6 +594,7 @@ class OpenSearchRunner(object):
         :param tool_path: Path to the Philosopher binary file.
         :param input_files: List of CrystalC output files.
         :param fasta_input_file: Database input file, FASTA formatted.
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Running PeptideProphet...")
         self.run_subprocess(
@@ -596,13 +617,14 @@ class OpenSearchRunner(object):
             + [f"{item}" for item in input_files]
         )
 
-    @touch_flag_files(step_name="rewrite_pepxml", item=10)
+    @touch_flag_files(step_name="rewrite_pepxml", item=9)
     def step_rewrite_pepxml(
         self,
         interact_path: Path,
         fragpipe_dir: Path,
         tool_paths: dict,
         uncalibrated_mzml_files: List[Path],
+        output_folder=None
     ):
         """
         Command: java -cp ${fragpipe_dir}lib/antlr4-runtime-4.7.2.jar:${fragpipe_dir}lib/* com.dmtavt.fragpipe.util.RewritePepxml $interact_path
@@ -610,6 +632,7 @@ class OpenSearchRunner(object):
         :param interact_path: Interact file path.
         :param fragpipe_dir: fragpipe installation folder.
         :param tool_paths: Tool paths dictionary for looking up individual binary paths.
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Running RewritePepxml...")
         try:
@@ -637,13 +660,14 @@ class OpenSearchRunner(object):
                 + [f"{item}" for item in uncalibrated_mzml_files]
             )
 
-    @touch_flag_files(step_name="run-protein-prophet", item=11)
-    def step_run_protein_prophet(self, tool_path: Path, interact_path: Path):
+    @touch_flag_files(step_name="run-protein-prophet", item=10)
+    def step_run_protein_prophet(self, tool_path: Path, interact_path: Path, output_folder=None):
         """
         Command: philosopher proteinprophet --maxppmdiff 2000000 --output combined $interact_path
 
         :param tool_path: Path to the Philosopher binary file.
         :param interact_path: Interact file path.
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Running ProteinProphet...")
         self.run_subprocess(
@@ -658,13 +682,14 @@ class OpenSearchRunner(object):
             ]
         )
 
-    @touch_flag_files(step_name="run-db-annotate", item=12)
-    def step_run_db_annotate(self, tool_path: Path, fasta_input_file: str):
+    @touch_flag_files(step_name="run-db-annotate", item=11)
+    def step_run_db_annotate(self, tool_path: Path, fasta_input_file: str, output_folder=None):
         """
         Command: philosopher database --annotate $database_name --prefix rev_
 
         :param tool_path: Path to the Philosopher binary file.
         :param fasta_input_file: Database input file, FASTA formatted.
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Running DBannotate...")
         self.run_subprocess(
@@ -678,16 +703,17 @@ class OpenSearchRunner(object):
             ]
         )
 
-    @touch_flag_files(step_name="run-filtering", item=13)
+    @touch_flag_files(step_name="run-filtering", item=12)
     def step_run_filtering(
-        self, tool_path: Path, output_folder: Path, combined_path: Path
+        self, tool_path: Path, working_dir: Path, combined_path: Path, output_folder=None
     ):
         """
         Command: philosopher filter --sequential --razor --prot 0.01 --mapmods --tag rev_ --pepxml $output_dir --protxml $combined_path
 
         :param tool_path: Path to the Philosopher binary file.
-        :param output_folder: Path to the output folder.
+        :param working_dir: Path to the output folder.
         :param combined_path: Path to the combined file path (XML file).
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Running PhilosopherFilter...")
         cmd = [
@@ -701,19 +727,20 @@ class OpenSearchRunner(object):
             "--tag",
             "rev_",
             "--pepxml",
-            f"{output_folder}",
+            f"{working_dir}",
             "--protxml",
             f"{combined_path}",
         ]
         self.run_subprocess(cmd)
 
-    @touch_flag_files(step_name="run-report", item=14)
-    def step_run_report(self, tool_path: Path):
+    @touch_flag_files(step_name="run-report", item=13)
+    def step_run_report(self, tool_path: Path, output_folder=None):
         """
         Command: philosopher report --decoys
         Please note that PhilosopherReport does not require any file specification.
 
         :param tool_path: Path to the Philosopher binary file.
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Generating report...")
         self.run_subprocess([f"{tool_path}", "report", "--decoys"])
@@ -932,13 +959,14 @@ class OpenSearchRunner(object):
         else:
             self.logger.info("All initial checks passed successfully!")
 
-    @touch_flag_files(step_name="run-ptm-shepherd", item=16)
-    def step_run_ptm_shepherd(self, config_file_path, tool_paths: dict):
+    @touch_flag_files(step_name="run-ptm-shepherd", item=15)
+    def step_run_ptm_shepherd(self, config_file_path, tool_paths: dict, output_folder=None):
         """
         Command: java -Dbatmass.io.libs.thermo.dir=${MSFRAGGER_DIR}ext/thermo -cp ${PTMSHEPHERD}:${BATMASS_IO}:${COMMONS_MATH} edu.umich.andykong.ptmshepherd.PTMShepherd ${configs_dir}shepherd.config
 
         :param config_file_path: Relative path to config file.
         :param tool_paths: Tool path dictionary.
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Running PTMShepherd...")
         msfragger_dir: Path = tool_paths["msfragger-dir"]
@@ -957,7 +985,7 @@ class OpenSearchRunner(object):
             ]
         )
 
-    @touch_flag_files(step_name="run-ionquant", item=17)
+    @touch_flag_files(step_name="run-ionquant", item=16)
     def step_run_ionquant(
         self,
         raw_file_location_folder: Path,
@@ -965,6 +993,7 @@ class OpenSearchRunner(object):
         num_threads: int,
         pep_xml_files_files: List[str],
         tool_paths: dict,
+        output_folder=None
     ):
         """
         Command: java -Xmx217G -Dlibs.bruker.dir=${MSFRAGGER_DIR}ext/bruker
@@ -980,6 +1009,7 @@ class OpenSearchRunner(object):
         :param num_threads: Number of threads.
         :param pep_xml_files_files: List of PEP XML formatted input file paths.
         :param tool_paths: Dictionary holding all fragpipe tool paths.
+        :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Running IonQuant...")
         msfragger_dir: Path = tool_paths["msfragger-dir"]
