@@ -1,4 +1,4 @@
-database_name = deTEL/tests/resources/s228c_orf_aa_decoys.fasta
+database_name = example_data/fasta/K12_MG1655_aa_decoys_contam.fasta
 num_threads = 1
 
 precursor_mass_lower = -135			# Lower bound of the precursor mass window.

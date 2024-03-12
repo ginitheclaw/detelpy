@@ -48,7 +48,6 @@ COPY setup.py \
      README.md \
      requirements.txt $PROJECT_DIR/
 COPY --chown=appuser deTEL $PROJECT_DIR/deTEL
-COPY common $PROJECT_DIR/common
 COPY utility $PROJECT_DIR/utility
 
 # Download dependencies as a separate step to take advantage of Docker's caching.
@@ -70,6 +69,5 @@ RUN mkdir -m 777 $PROJECT_DIR/inputs
 USER appuser
 
 # Run the application.
-ENV USE_CLI=True
 ENTRYPOINT ["python", "-m", "deTEL", "rTEL"]
 CMD []

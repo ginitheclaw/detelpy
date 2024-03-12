@@ -194,16 +194,13 @@ unzip 20240307_detelpy_example_data.zip
 python -m deTEL
 
 # To run rTEL from command line (CLI: command line interface)
-export USE_CLI=True
 export PATH="$PATH:<fragpipe-install-dir>/bin"
 python -m deTEL rTEL example_data/fasta/K12_MG1655_aa_decoys_contam.fasta example_data/PXD011051 -p output
 
 # To run eTEL from command line without the report generation step
-export USE_CLI=True
 python -m deTEL eTEL -f example_data/fasta/K12_MG1655_cds.fasta -psm example_data/PXD011051/rtel_output_fragpipe_v21_1/psm.tsv -s example_data/PXD011051/output -o example_data/PXD011051/etel_output -decoy rev_ -p PXD011051 -tol 0.005
 
 # To run eTEL from command line including the report generation
-export USE_CLI=True
 python -m deTEL eTEL --generate-report -f example_data/fasta/K12_MG1655_cds.fasta -psm example_data/PXD011051/rtel_output_fragpipe_v21_1/psm.tsv -s example_data/PXD011051/output -o example_data/PXD011051/etel_output -p PXD011051
 
 # To run mTEL from command line
@@ -335,7 +332,7 @@ python -m deTEL rTEL deTEL/tests/resources/s228c_orf_aa_decoys.fasta deTEL/tests
 * -c: The number of threads used for processing by MSFragger and Crystal-C (default=1)
 * -p: Name of the output folder created within the given RAW file directory
 * -cd: Folder, which contains the configuration files for MSFragger, Crystal-C and PTM-Shepherd (open_search_params, crystal-c.params and shepherd.config)
-* -fp: Folder containing the fragpipe binary
+* -fp: Folder containing the FragPipe binary
 * -gc: Turns on configuration template generation mode
 * -iq: Turns on MS1 precursor intensity-based quantification
 * -v: Turns on verbosity
