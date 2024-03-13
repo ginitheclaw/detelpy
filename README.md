@@ -46,11 +46,12 @@ deTELpy packages these components into an easy to use Python package.
 
 ## Supported Operating Systems
 
-|      	| Linux 	| Windows 	| MacOS 	|
-|------	|-------	|---------	|-------	|
-| rTEL 	| [x]   	| [ ]     	| [ ]   	|
-| eTel 	| [x]   	| [x]     	| [x]   	|
-| mTel 	| [x]   	| [x]     	| [x]   	|
+| 	                  | Linux 	 | Windows 	 | MacOS 	 |
+|--------------------|---------|-----------|---------|
+| rTEL 	             | [x]   	 | [ ]     	 | [ ]   	 |
+| eTel 	             | [x]   	 | [x]     	 | [x]   	 |
+| eTel with report 	 | [x]   	 | [ ]     	 | [x]   	 |
+| mTel 	             | [x]   	 | [x]     	 | [x]   	 |
 
 Tested on:
 - macOS Ventura 13.4.1
@@ -177,7 +178,7 @@ Provided input files and folders:
 - **example_data/fasta/K12_MG1655_cds.fasta:** Fasta file of coding sequences located, matching the amino acid sequences used for the open search 
 - **example_data/PXD011051:** RAW file folder downloaded from PRIDE containing 3 Thermo Fisher RAW files
 - **example_data/PXD011051/rtel_output_fragpipe_v21_1/psm.tsv:** output file created by the rTEL/open search (by philosopher)
-- **example_data/ecoli_tRNA_count.csv:** tRNA count file
+- **example_data/tRNA_count:** tRNA count folder, containing count files for E.coli and Yeast
 
 Provided output files and folders:
 - **example_data/PXD011051/etel_output/PXD011051_substitution_errors.csv:** Substitution errors, CSV formatted
@@ -185,9 +186,14 @@ Provided output files and folders:
 - **example_data/PXD011051/etel_output/PXD011051_codon_counts.csv:** Codon counts, CSV formatted
 - **example_data/PXD011051/etel_output/report/PXD011051.html:** Visual representation of the analysis results, HTML formatted
 
-Please download the compressed archive from here, unzip it and run the following commands from the terminal.
+Please download the compressed archive and the md5 file from [here](https://doi.org/10.17617/3.N58KMF), unzip it and then continue running detelpy from the terminal.
 
 ```bash
+# Recommended checksum to confirm the download was successful:
+md5sum -c 20240311_detelpy_example_data.zip.md5
+# Must return *20240311_detelpy_example_data.zip: OK*
+# If not - try downloading the file again as it may be a corrupted copy.
+
 unzip 20240307_detelpy_example_data.zip
 
 # To run rTEL/eTEL/mTEL with GUI
@@ -195,16 +201,17 @@ python -m deTEL
 
 # To run rTEL from command line (CLI: command line interface)
 export PATH="$PATH:<fragpipe-install-dir>/bin"
-python -m deTEL rTEL example_data/fasta/K12_MG1655_aa_decoys_contam.fasta example_data/PXD011051 -p output
+python -m deTEL rTEL example_data/fasta/K12_MG1655_aa_decoys_contam.fasta example_data/PXD011051 -p rtel_output
 
 # To run eTEL from command line without the report generation step
-python -m deTEL eTEL -f example_data/fasta/K12_MG1655_cds.fasta -psm example_data/PXD011051/rtel_output_fragpipe_v21_1/psm.tsv -s example_data/PXD011051/output -o example_data/PXD011051/etel_output -decoy rev_ -p PXD011051 -tol 0.005
+python -m deTEL eTEL -f example_data/fasta/K12_MG1655_cds.fasta -psm example_data/PXD011051/rtel_output_fragpipe_v21_1/psm.tsv -s example_data/PXD011051/rtel_output_fragpipe_v21_1 -o example_data/PXD011051/etel_output -decoy rev_ -p PXD011051 -tol 0.005
 
 # To run eTEL from command line including the report generation
-python -m deTEL eTEL --generate-report -f example_data/fasta/K12_MG1655_cds.fasta -psm example_data/PXD011051/rtel_output_fragpipe_v21_1/psm.tsv -s example_data/PXD011051/output -o example_data/PXD011051/etel_output -p PXD011051
+python -m deTEL eTEL --generate-report -f example_data/fasta/K12_MG1655_cds.fasta -psm example_data/PXD011051/rtel_output_fragpipe_v21_1/psm.tsv -s example_data/PXD011051/rtel_output_fragpipe_v21_1 -o example_data/PXD011051/etel_output -p PXD011051
 
 # To run mTEL from command line
-python -m deTEL mTEL -f example_data/PXD011051/output -r example_data/ecoli_tRNA_count.csv -o example_data/PXD011051/etel_output -s 250 -p 100 -c 4.2e-17 -t 10 -b 100 -nb -1 -a n
+export USE_CLI=True
+python -m deTEL mTEL -f example_data/PXD011051/etel_output -r example_data/tRNA_count/ecoli_tRNA_count.csv -o example_data/PXD011051/mtel_output -s 250 -p 100 -c 4.2e-17 -t 10 -b 100 -nb -1 -a n
 ```
 
 # rTEL
@@ -320,7 +327,7 @@ not been added to the systems path, then we provide an option, which will tell r
 
 Use the following command to tell rTEL, which FragPipe installation path to use:
 ```bash
-python -m deTEL rTEL deTEL/tests/resources/s228c_orf_aa_decoys.fasta deTEL/tests/resources/RAW/PXD018591 --fragpipe_bin_dir /usr/local/fragpipe/bin
+python -m deTEL rTEL example_data/fasta/K12_MG1655_aa_decoys_contam.fasta example_data/PXD011051 --fragpipe_bin_dir /usr/local/fragpipe/bin
 ```
 
 ### Positional arguments
@@ -345,7 +352,7 @@ Crystal-C and PTM-Shepherd.
 #### Mode 1: Run the rTEL workflow
 The following command will run open search and generate the psm file needed for eTEL
 ```bash
-python -m deTEL rTEL deTEL/tests/resources/s228c_orf_aa_decoys.fasta deTEL/tests/resources/RAW/PXD018591
+python -m deTEL rTEL example_data/fasta/K12_MG1655_aa_decoys_contam.fasta example_data/PXD011051
 ```
 
 #### Mode 2: Generate a configuration file template
@@ -374,7 +381,7 @@ files as it is.
 
 You can then use these customized configuration files for running the rTEL workflow using the --config_dir program option like this:
 ```bash
-python -m deTEL rTEL deTEL/tests/resources/s228c_orf_aa_decoys.fasta deTEL/tests/resources/RAW/PXD018591 --config_dir test_dir/
+python -m deTEL rTEL example_data/fasta/K12_MG1655_aa_decoys_contam.fasta example_data/PXD011051 --config_dir test_dir/
 ```
 
 # empirical Translation Error Landscape: eTEL 
@@ -446,7 +453,7 @@ We assume that the folder ```ecoli``` contains all needed pairs of ```*_codon_co
 A cell volume of 0.6e-18 is assumed for E. coli. We will collect 1000 samples after disgarding 1000 burn-in samples. 
 In total, this run will perform (1000 + 1000) * 10 = 20000 steps. The last 200 samples will be used to estimate the posterior distributions of the indivisual parameters.
 ```bash
-$ python -m deTEL mTEL -f ecoli -r deTEL/tRNA_count/ecoli_tRNA_count.csv -c 0.6e-18 -o output/ecoli/ -s 1000 -p 200 -t 10 -b 1000
+$ python -m deTEL mTEL -f ecoli -r example_data/tRNA_count/ecoli_tRNA_count.csv -c 0.6e-18 -o output/ecoli/ -s 1000 -p 200 -t 10 -b 1000
 ```
 
 ### Bootstrapping datasets
@@ -454,7 +461,7 @@ We can bootstrap datasets as they can show a high variability. This allows us to
 This run perfomes 20 resamplings with replacement of the datasets found in the folder ```yeast```, keeping the number of datasets constant.
 For each resampling, the model will collect 250 samples after 10 burn-in steps and perform a total of (250 + 10) * 20 = 5200. The last 100 samples of each run will be used to estimate the posterior mean.
 ```bash
-$ python -m deTEL mTEL -f yeast -r deTEL/tRNA_count/yeast_tRNA_count.csv -c 4.2e-17 -o output/yeast/ -s 250 -p 100 -t 20 -b 10 -nb 20
+$ python -m deTEL mTEL -f yeast -r example_data/tRNA_count/yeast_tRNA_count.csv -c 4.2e-17 -o output/yeast/ -s 250 -p 100 -t 20 -b 10 -nb 20
 ```
 
 # How to run deTEL on a cluster?
