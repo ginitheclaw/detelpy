@@ -22,19 +22,17 @@ from deTEL.rTEL import SequenceType
 EXITING_MSG = "Exiting program now."
 
 EXPECTED_TOOL_VERSIONS: dict = {
-    "msfragger-jar": "3.4",
-    "philosopher": "4.4.0",
-    "javacpp": "1.5.6",
-    "ptmshepherd": "1.2.5",
-    "ionquant": "1.7.16",
-    "crystalc": "1.4.2",
-    "batmass-io": "1.23.6",
+    "msfragger-jar": "4.0",
+    "philosopher": "5.1.0",
+    "ptmshepherd": "2.0.6",
+    "ionquant": "1.10.12",
+    "crystalc": "1.5.2",
+    "batmass-io": "1.30.0",
     "grppr": "0.3.23",
     "commons-math3": "3.6.1",
-    "smile-core": "2.6.0",
-    "smile-math": "2.6.0",
-    "antlr4-runtime": "4.7.2",
     "jfreechart": "1.5.3",
+    "hipparchus-core": "1.8",
+    "hipparchus-stat": "1.8",
 }
 
 CLASSPATH_SEPARATOR: str = ";" if platform.system() == "Windows" else ":"
@@ -293,7 +291,6 @@ class OpenSearchRunner(object):
                 self.step_rewrite_pepxml(
                     interact_path,
                     fragpipe_install_folder,
-                    tool_paths,
                     uncalibrated_mzml_files,
                     output_folder=output_folder,
                 )
@@ -316,8 +313,6 @@ class OpenSearchRunner(object):
 
                 self.step_run_report(philosopher_exec, output_folder=output_folder)
 
-                self.step_clean_up_workspace(philosopher_exec)
-
                 psm_file_path = working_directory / "psm.tsv"
                 self.step_prepare_shepherd_config_file(
                     config_file=shepherd_config_file_path,
@@ -330,14 +325,13 @@ class OpenSearchRunner(object):
                     shepherd_config_file_path, tool_paths, output_folder=output_folder
                 )
 
+                self.step_clean_up_workspace(philosopher_exec)
+
                 if is_ionquant:
                     self.step_run_ionquant(
                         raw_file_location_folder=raw_file_location_folder,
                         psm_file_path=psm_file_path,
                         num_threads=num_threads,
-                        pep_xml_files_files=[
-                            f"{item}" for item in msfragger_pep_xml_files
-                        ],
                         tool_paths=tool_paths,
                         output_folder=output_folder,
                     )
@@ -602,7 +596,7 @@ class OpenSearchRunner(object):
         """
         Command:
             for raw_file in "${raw_files[@]}"
-                $dry || java -Dbatmass.io.libs.thermo.dir=${MSFRAGGER_DIR}ext/thermo -Xmx217G -cp ${CRYSTALC}:${BATMASS_IO}:${GRPPR} crystalc.Run $crystalc_in $crystalc_out
+                $dry || java -Dlibs.thermo.dir=${MSFRAGGER_DIR}ext/thermo -Xmx217G -cp ${CRYSTALC}:${BATMASS_IO}:${GRPPR} crystalc.Run $crystalc_in $crystalc_out
             done
 
         :param config_file_path: Relative path to config file.
@@ -717,12 +711,11 @@ class OpenSearchRunner(object):
         self,
         interact_path: Path,
         fragpipe_dir: Path,
-        tool_paths: dict,
         uncalibrated_mzml_files: List[Path],
         output_folder=None,
     ):
         """
-        Command: java -cp ${fragpipe_dir}lib/antlr4-runtime-4.7.2.jar:${fragpipe_dir}lib/* com.dmtavt.fragpipe.util.RewritePepxml $interact_path
+        Command: java -cp ${fragpipe_dir}lib/* com.dmtavt.fragpipe.util.RewritePepxml $interact_path $uncalibrated_mzml_files
 
         :param interact_path: Interact file path.
         :param fragpipe_dir: fragpipe installation folder.
@@ -730,37 +723,22 @@ class OpenSearchRunner(object):
         :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
         self.logger.info("Step: Running RewritePepxml...")
-        try:
-            antlr4_jar = tool_paths["antlr4-runtime"]
-            self.run_subprocess(
-                [
-                    "java",
-                    "-cp",
-                    CLASSPATH_SEPARATOR.join([f"{antlr4_jar}", f"{fragpipe_dir}/lib/*"]),
-                    "com.dmtavt.fragpipe.util.RewritePepxml",
-                    f"{interact_path}",
-                ]
-            )
-        except KeyError as err:
-            self.logger.info(f"KeyError: Cannot find the following key {err}")
-            self.logger.info("Using the latest version of RewritePepxml...")
-            self.run_subprocess(
-                [
-                    "java",
-                    "-cp",
-                    f"{fragpipe_dir}/lib/*",
-                    "com.dmtavt.fragpipe.util.RewritePepxml",
-                    f"{interact_path}",
-                ]
-                + [f"{item}" for item in uncalibrated_mzml_files]
-            )
+        self.run_subprocess(
+            [
+                "java",
+                "-cp",
+                f"{fragpipe_dir}/lib/*",
+                "com.dmtavt.fragpipe.util.RewritePepxml",
+                f"{interact_path}",
+            ] + [f"{item}" for item in uncalibrated_mzml_files]
+        )
 
     @touch_flag_files(step_name="run-protein-prophet", item=10)
     def step_run_protein_prophet(
         self, tool_path: Path, interact_path: Path, output_folder=None
     ):
         """
-        Command: philosopher proteinprophet --maxppmdiff 2000000 --output combined $interact_path
+        Command: philosopher proteinprophet --maxppmdiff 2000000 --output combined $interact_path filelist_proteinprophet.txt
 
         :param tool_path: Path to the Philosopher binary file.
         :param interact_path: Interact file path.
@@ -929,11 +907,11 @@ class OpenSearchRunner(object):
                         tools["msfragger-jar"] = item / f"{item.name}.jar"
                     elif "philosopher" in item_name:
                         tools["philosopher"] = item
-                    elif "javacpp-presets-platform" in item_name:
-                        result = []
-                        for javacpp_item in item.iterdir():
-                            result.append(f"{javacpp_item}")
-                        tools["javacpp"] = ":".join(sorted(result))
+                    elif "hipparchus" in item_name:
+                        tools["hipparchus-core"] = item / f"{item.name}.jar".replace("-", "-core-")
+                        tools["hipparchus-stat"] = item / f"{item.name}.jar".replace("-", "-stat-")
+                    elif "ionquant" in item_name:
+                        tools["ionquant"] = item / f"{item.name}.jar"
                     else:
                         pass
                 elif item.is_file():
@@ -947,21 +925,10 @@ class OpenSearchRunner(object):
                         tools["ptmshepherd"] = item
                     elif "commons-math3" in item_name:
                         tools["commons-math3"] = item
-                    elif "ionquant" in item_name:
-                        tools["ionquant"] = item
-                    elif "smile-core" in item_name:
-                        tools["smile-core"] = item
-                    elif "smile-math" in item_name:
-                        tools["smile-math"] = item
                     elif "jfreechart" in item_name:
                         tools["jfreechart"] = item
                     else:
                         pass
-            lib_folder: Path = fragpipe_install_folder / "lib"
-            for item in lib_folder.iterdir():
-                if item.is_file():
-                    if "antlr4-runtime" in item.name:
-                        tools["antlr4-runtime"] = item
         except FileNotFoundError:
             self.logger.error("Could not find FragPipe's tool directory.")
             raise
@@ -1067,7 +1034,7 @@ class OpenSearchRunner(object):
         self, config_file_path, tool_paths: dict, output_folder=None
     ):
         """
-        Command: java -Dbatmass.io.libs.thermo.dir=${MSFRAGGER_DIR}ext/thermo -cp ${PTMSHEPHERD}:${BATMASS_IO}:${COMMONS_MATH} edu.umich.andykong.ptmshepherd.PTMShepherd ${configs_dir}shepherd.config
+        Command: java -Dlibs.thermo.dir=${MSFRAGGER_DIR}ext/thermo -cp ${PTMSHEPHERD}:${BATMASS_IO}:${COMMONS_MATH}:${HIPPARCHUS} edu.umich.andykong.ptmshepherd.PTMShepherd ${configs_dir}shepherd.config
 
         :param config_file_path: Relative path to config file.
         :param tool_paths: Tool path dictionary.
@@ -1079,12 +1046,16 @@ class OpenSearchRunner(object):
         ptmshepherd_jar: Path = tool_paths["ptmshepherd"]
         batmass_io_jar: Path = tool_paths["batmass-io"]
         commons_math3_jar: Path = tool_paths["commons-math3"]
+        hipparchus_core_jar: Path = tool_paths["hipparchus-core"]
+        hipparchus_stat_jar: Path = tool_paths["hipparchus-stat"]
         self.run_subprocess(
             [
                 "java",
-                f"-Dbatmass.io.libs.thermo.dir={thermo_dir}",
+                "-Xmx3G",
+                f"-Dlibs.thermo.dir={thermo_dir}",
                 "-cp",
-                CLASSPATH_SEPARATOR.join([f"{ptmshepherd_jar}", f"{batmass_io_jar}", f"{commons_math3_jar}"]),
+                CLASSPATH_SEPARATOR.join([f"{ptmshepherd_jar}", f"{batmass_io_jar}", f"{commons_math3_jar}",
+                                          f"{hipparchus_core_jar}", f"{hipparchus_stat_jar}"]),
                 "edu.umich.andykong.ptmshepherd.PTMShepherd",
                 f"{config_file_path}",
             ]
@@ -1096,7 +1067,6 @@ class OpenSearchRunner(object):
         raw_file_location_folder: Path,
         psm_file_path: Path,
         num_threads: int,
-        pep_xml_files_files: List[str],
         tool_paths: dict,
         output_folder=None,
     ):
@@ -1107,12 +1077,11 @@ class OpenSearchRunner(object):
         --maxlfq 1 --requantify 1 --mztol 10 --imtol 0.05 --rttol 0.4 --mbrmincorr 0 --mbrrttol 1 --mbrimtol 0.05
         --mbrtoprun 100000 --ionfdr 0.01 --proteinfdr 1 --peptidefdr 1 --normalization 1 --minisotopes 2
         --minscans 3 --writeindex 0 --tp 3 --minfreq 0.5 --minions 2 --minexps 1 --locprob 0.75
-        --psm $output_dir/psm.tsv --specdir $raw_folder ${pepXML_array[@]}
+        --psm $output_dir/psm.tsv --specdir $raw_folder
 
         :param raw_file_location_folder: Folder containing the RAW files downloaded from PRIDE.
         :param psm_file_path: PSM input file path.
         :param num_threads: Number of threads.
-        :param pep_xml_files_files: List of PEP XML formatted input file paths.
         :param tool_paths: Dictionary holding all fragpipe tool paths.
         :param output_folder: This parameter is used within the touch_flag_files decorator.
         """
@@ -1123,34 +1092,15 @@ class OpenSearchRunner(object):
         ionquant_jar: Path = tool_paths["ionquant"]
         batmass_io_jar: Path = tool_paths["batmass-io"]
         required_jars: List[str] = [f"{ionquant_jar}", f"{batmass_io_jar}"]
-        if any(
-            version in ionquant_jar.name
-            for version in ["1.9.8", "1.8.0", "1.8.9", "1.8.10"]
-        ):
-            jfreechart_jar: Path = tool_paths.get("jfreechart", None)
-            if not jfreechart_jar:
-                self.logger.error(
-                    f"Could not find jfreechart library. Java library jfreechart is required to run "
-                    f"this version of IonQuant: {ionquant_jar}. Skipping IonQuant step now."
-                )
-                return
-            class_path: str = CLASSPATH_SEPARATOR.join(
-                required_jars + [f"{jfreechart_jar}"]
-            )
-            pep_xml_files_files = []
-        elif any(version in ionquant_jar.name for version in ["1.7.16", "1.7.17"]):
-            smile_core_jar: Path = tool_paths["smile-core"]
-            smile_math_jar: Path = tool_paths["smile-math"]
-            javacpp: Path = tool_paths["javacpp"]
-            class_path = CLASSPATH_SEPARATOR.join(
-                required_jars + [f"{smile_core_jar}", f"{smile_math_jar}", f"{javacpp}"]
-            )
-        else:
-            self.logger.warning(
-                f"This version of IonQuant is not supported by rTEL: {ionquant_jar}. "
-                f"Supported versions are [1.7.16, 1.7.17, 1.8.0, 1.8.9, 1.8.10, 1.9.8]. Skipping IonQuant step now."
+        #
+        jfreechart_jar: Path = tool_paths.get("jfreechart", None)
+        if not jfreechart_jar:
+            self.logger.error(
+                f"Could not find jfreechart library. Java library jfreechart is required to run "
+                f"this version of IonQuant: {ionquant_jar}. Skipping IonQuant step now."
             )
             return
+        class_path: str = CLASSPATH_SEPARATOR.join(required_jars + [f"{jfreechart_jar}"])
         cmd = [
             "java",
             "-Xms512M",
@@ -1217,7 +1167,7 @@ class OpenSearchRunner(object):
             f"{psm_file_path}",
             "--specdir",
             f"{raw_file_location_folder}",
-        ] + pep_xml_files_files
+        ]
         self.run_subprocess(cmd)
 
 

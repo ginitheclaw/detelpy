@@ -129,9 +129,9 @@ Please fetch IonQuant [here](https://msfragger.arsci.com/ionquant/) and copy and
 ```shell e.g Philosopher
 $ cd fragpipe/tools
 
-$ wget https://github.com/Nesvilab/philosopher/releases/download/v5.0.0/philosopher_v5.0.0_linux_amd64.zip
+$ wget https://github.com/Nesvilab/philosopher/releases/download/v5.1.0/philosopher_v5.1.0_linux_amd64.zip
 
-$ unzip philosopher_v5.0.0_linux_amd64.zip
+$ unzip philosopher_v5.1.0_linux_amd64.zip
 ```
 
 Your FragPipe tools subdirectory should then look similar to...
@@ -228,10 +228,11 @@ rTEL reveals FDR controlled mass-shifts between expected and observed peptides, 
 Please make sure you have the following software stack installed before running rTEL.
 
 * Python version 3.9+
-* [FragPipe](https://fragpipe.nesvilab.org/) version 17.0+, preferable version 21.1
-  * [MSFragger](http://msfragger-upgrader.nesvilab.org/upgrader/) version 3.4+, preferable version 4.0
-  * [Philosopher](https://github.com/Nesvilab/philosopher/releases)
-  * Java JDK/JRE 9+ or Java OpenJDK
+* Java JDK/JRE 9+ or Java OpenJDK
+* [FragPipe](https://fragpipe.nesvilab.org/) version 21.0+, preferable version 21.1
+  * [MSFragger](http://msfragger-upgrader.nesvilab.org/upgrader/) version 4.0+
+  * [Philosopher](https://github.com/Nesvilab/philosopher/releases) version 5.1.0+
+  * IonQuant version 1.10.12+
 
 #### A few note about FragPipe
 
@@ -271,40 +272,6 @@ drwxr-xr-x@ speclib
 ...
 ```
 
-#### Internally tested software versions
-
-We have successfully tested rTEL internally with the following software versions on a Debian 10 operating system
-and Windows 10:
-
-| Software                                                  | Version                                  |
-|-----------------------------------------------------------|------------------------------------------|
-| Python                                                    | 3.8+ specifically 3.8 & 3.11             |
-| Java OpenJDK                                              | 11.0.21 2023-10-17                       |
-| Java Oracle                                               | 8, 9                                     |
-| [FragPipe](https://fragpipe.nesvilab.org/)                | 17.0, 17.1, 18.0, 20.0                   |
-| [MSFragger](https://msfragger.nesvilab.org/)              | 3.4, 3.5                                 |
-| [Philosopher](https://philosopher.nesvilab.org/)          | 4.1.0, 4.2.1, 4.2.2, 4.3.0, 4.4.0, 5.0.0 |
-| [IonQuant](https://github.com/Nesvilab/IonQuant)          | 1.7.16, 1.7.17, 1.8.0, 1.9.8             |
-| [Crystal-C](https://github.com/Nesvilab/Crystal-C)        | 1.4.2, 1.5.2                             |
-| [PTM-Shepherd](https://github.com/Nesvilab/PTM-Shepherd)  | 1.2.6, 2.0.6                             |
-| batmass-io                                                | 1.23.6, 1.30.0                           |
-| grppr                                                     | 0.3.23                                   |
-| commons-math3                                             | 3.6.1                                    |
-
-Combinations of Philosopher and IonQuant versions which are compatible:
-
-| Philosopher | IonQuant          |
-|-------------|-------------------|
-| 4.2.1       | 1.7.16 and 1.7.17 |
-| 4.2.2       | 1.7.30+, 1.8.0    |
-| 4.3.0       | 1.8.0             |
-| 4.4.0       | 1.8.0             |
-| 5.0.0       | 1.9.8             |
-| 5.1.0       | 1.10.12           |
-
-**Please note** that we have encountered issue with the combination of Philosopher version 4.3.0+ and IonQuant versions
-1.7.17 and 1.7.18. We recommend to use IonQuant version 1.8.0 or higher with Philosopher version 4.3.0+. If in doubt please
-always check the FragPipe release notes, which can be found [here](https://github.com/Nesvilab/FragPipe/releases).
 ### Supported OS
 FragPipe only supports Linux and Windows and does **NOT** support Mac OS X operating systems.
 
