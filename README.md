@@ -1,3 +1,7 @@
+<h1 align="center">
+    <img src="https://git.mpi-cbg.de/tothpetroczylab/detelpy/-/raw/main/branding/logo/logo_deTEL_v1.0.png" width="300">
+</h1><br>
+
 # detelpy Python package
 
 ## Table of content
