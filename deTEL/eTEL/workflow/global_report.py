@@ -449,6 +449,7 @@ def plot_detection_rate(
     logger.info("Plotting detection rate...")
     codons_by_aa = get_codons_by_aa()
     fig, ax = plt.subplots(1, 1, figsize=(6.5, 12))
+
     col1 = "#a6cee3"
     col2 = "#b2df8a"
     palette = {
@@ -595,25 +596,6 @@ def init_logger(log_level, file_handler=None):
     logger.setLevel(log_level)
 
 
-def main(args):
-    init_logger(logging.INFO)
-    args, parser = parse_args(args)
-    cds_filename = args.fasta
-    base_folder: str = args.base_folder
-    substitution_folder_p: Path = Path(args.substitution_folder)
-    report_output_folder_p: Path = Path(args.output_folder)
-    generate_global_report(
-        substitution_folder_p,
-        report_output_folder_p,
-        cds_filename,
-        dataset_id=f"{base_folder}",
-    )
-
-
-if __name__ == "__main__":
-    main(sys.argv[1:])
-
-
 def generate_global_report(
     substitution_input_folder_p: Path,
     report_output_folder_p: Path,
@@ -664,3 +646,22 @@ def generate_global_report(
     )
     plot_detection_rate(output_file_p, all_cc, all_substitutions, aabounds)
     logger.info("Finished global report generation successfully.")
+
+
+def main(args):
+    init_logger(logging.INFO)
+    args, parser = parse_args(args)
+    cds_filename = args.fasta
+    base_folder: str = args.base_folder
+    substitution_folder_p: Path = Path(args.substitution_folder)
+    report_output_folder_p: Path = Path(args.output_folder)
+    generate_global_report(
+        substitution_folder_p,
+        report_output_folder_p,
+        cds_filename,
+        dataset_id=f"{base_folder}",
+    )
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

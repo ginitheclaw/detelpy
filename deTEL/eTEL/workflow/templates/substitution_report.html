@@ -55,17 +55,40 @@
 <h1 id="global_plots">Global Plots</h1>
 
 {% for item in pxds %}
-    <img src="{{item.name}}_position_hist.png"/>
-        <hr>
-    <img src="{{item.name}}_heatmap.png"/>
-        <hr>
-    <img src="{{item.name}}_detection_rate_plot.png"/>
-
-    <img src="{{item.name}}_codon_counts.png"/>
-
-    <img src="{{item.name}}_peptide_counts.png"/>
-
-    <img src="{{item.name}}_hyperscore_distribution.png"/>
+    <figure>
+        <img src="{{item.name}}_position_hist.png"/>
+        <figcaption style="font-style: italic;">Figure 1: Histogram of the detected amino acid disincorporations<br>
+            across normalized protein length binned in 5 % intervals.</figcaption>
+    </figure>
+    <hr>
+    <figure>
+        <img src="{{item.name}}_heatmap.png"/>
+        <figcaption style="font-style: italic;">Figure 2: Heatmap of the number (log10) of detected amino acid disincorporations at a given codon.</figcaption>
+    </figure>
+    <hr>
+    <figure>
+        <img src="{{item.name}}_detection_rate_plot.png"/>
+        <figcaption style="font-style: italic;">Figure 3: Detected error rate for each codon. Boxplots are calculated individually for each observed<br>
+            misincorporation based on MS1 intensities. Red dots indicate error rate calculated as the ratio of codons<br>
+            with observed misincorporation to correctly translated codons in the dataset.</figcaption>
+    </figure>
+    <hr>
+    <figure>
+        <img src="{{item.name}}_codon_counts.png"/>
+        <figcaption style="font-style: italic;">Figure 4: Number of observed codon counts (blue bars)<br>
+            and observed error rate (black line; based on codon counts) for each codon.</figcaption>
+    </figure>
+    <hr>
+    <figure>
+        <img src="{{item.name}}_peptide_counts.png"/>
+        <figcaption style="font-style: italic;">Figure 5: Distribution of observed error free peptide counts per proteins.</figcaption>
+    </figure>
+    <hr>
+    <figure>
+        <img src="{{item.name}}_hyperscore_distribution.png"/>
+        <figcaption style="font-style: italic;">Figure 6: Distribution of hyperscore for Identified (blue) peptides and decoy (orange) peptides.<br>
+            Dashed line indicates FDR cutoff.</figcaption>
+    </figure>
 {% endfor %}
 
 <hr>

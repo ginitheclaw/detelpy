@@ -10,9 +10,9 @@ import pandas as pd
 from pandas import DataFrame
 
 from deTEL.eTEL import CsvFileOutputColumnNames
+from deTEL.eTEL.workflow import CODON_COUNTS_TABLE_COLUMN_NAMES_LIST
 from deTEL.eTEL.workflow.utils import list_raw_files, list_tsv_files
 
-from . import CODON_COUNTS_TABLE_COLUMN_NAMES_LIST
 
 matplotlib.use("Agg")
 
@@ -26,7 +26,8 @@ def plot_codon_counts(codon_counts: DataFrame, output_file_path: Path):
     ax1.bar(codon_counts.index, codon_counts[CODON_COUNTS_TABLE_COLUMN_NAMES_LIST[1]])
     ax1.set_ylabel("Codon count", fontweight="bold")
     ax1.set_xlabel("Codons", fontweight="bold")
-    ax1.set_xticklabels(codon_counts.index, rotation=90)
+    ax1.set_xticks(codon_counts.index)
+    ax1.set_xticklabels(codon_counts[CODON_COUNTS_TABLE_COLUMN_NAMES_LIST[0]], rotation=90)
     ax2 = ax1.twinx()
     ax2.plot(
         codon_counts.index,
