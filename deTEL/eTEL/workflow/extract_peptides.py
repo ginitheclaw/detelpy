@@ -3,7 +3,6 @@ import time
 from pathlib import Path
 
 import matplotlib
-import ms_deisotope
 import pandas as pd
 
 from deTEL.eTEL import CsvFileOutputColumnNames
@@ -35,6 +34,7 @@ def extract_peptides(
         raw_file_path.name: raw_file_path for raw_file_path in raw_file_paths
     }
     grouped_by_raw_file = psm_subs.groupby(CsvFileOutputColumnNames.RAW_FILE)
+    import ms_deisotope
     for name, group in grouped_by_raw_file:
         raw_file_name: str = f"{name}.raw"
         raw_file_path: str = raw_file_paths_d.get(raw_file_name)

@@ -55,7 +55,7 @@ def test_etel_without_generate_report_option_should_succeed(
     ["deTEL/tests/resources/s228c_orf_cds.fasta"],
 )
 @patch("deTEL.eTEL.workflow.extract_peptides.init_logger")
-@patch("deTEL.eTEL.workflow.extract_peptides.ms_deisotope.MSFileLoader")
+@patch("ms_deisotope.MSFileLoader")
 @patch("deTEL.eTEL.workflow.substitution_report.init_logger")
 @patch("deTEL.eTEL.workflow.global_report.init_logger")
 @patch("deTEL.eTEL.workflow.substitution_report.iplot")

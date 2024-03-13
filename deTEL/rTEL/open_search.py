@@ -629,7 +629,7 @@ class OpenSearchRunner(object):
                 "-XX:ConcGCThreads=5",
                 "-XX:InitiatingHeapOccupancyPercent=70",
                 "-cp",
-                f"{batmass_io_jar}:{grppr_jar}:{crystalc_jar}",
+                CLASSPATH_SEPARATOR.join([f"{batmass_io_jar}", f"{grppr_jar}", f"{crystalc_jar}"]),
                 "crystalc.Run",
                 f"{config_file_path}",
                 f"{pep_xml_file}",
@@ -736,7 +736,7 @@ class OpenSearchRunner(object):
                 [
                     "java",
                     "-cp",
-                    f"{antlr4_jar}:{fragpipe_dir}/lib/*",
+                    CLASSPATH_SEPARATOR.join([f"{antlr4_jar}", f"{fragpipe_dir}/lib/*"]),
                     "com.dmtavt.fragpipe.util.RewritePepxml",
                     f"{interact_path}",
                 ]
@@ -1084,7 +1084,7 @@ class OpenSearchRunner(object):
                 "java",
                 f"-Dbatmass.io.libs.thermo.dir={thermo_dir}",
                 "-cp",
-                f"{ptmshepherd_jar}:{batmass_io_jar}:{commons_math3_jar}",
+                CLASSPATH_SEPARATOR.join([f"{ptmshepherd_jar}", f"{batmass_io_jar}", f"{commons_math3_jar}"]),
                 "edu.umich.andykong.ptmshepherd.PTMShepherd",
                 f"{config_file_path}",
             ]
