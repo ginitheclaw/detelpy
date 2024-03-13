@@ -62,18 +62,16 @@ def test_read_system_paths_should_exit(system_paths):
         (
             Path("deTEL/rTEL/tests/resources/binaries/fragpipe"),
             {
-                "msfragger-dir": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/MSFragger-3.4"),
-                "msfragger-jar": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/MSFragger-3.4/MSFragger-3.4.jar"),
-                "javacpp": "deTEL/rTEL/tests/resources/binaries/fragpipe/tools/javacpp-presets-platform-1.5.6-bin/javacpp-linux-x86_64.jar:deTEL/rTEL/tests/resources/binaries/fragpipe/tools/javacpp-presets-platform-1.5.6-bin/javacpp-windows-x86_64.jar:deTEL/rTEL/tests/resources/binaries/fragpipe/tools/javacpp-presets-platform-1.5.6-bin/javacpp.jar:deTEL/rTEL/tests/resources/binaries/fragpipe/tools/javacpp-presets-platform-1.5.6-bin/openblas-linux-x86_64.jar:deTEL/rTEL/tests/resources/binaries/fragpipe/tools/javacpp-presets-platform-1.5.6-bin/openblas-windows-x86_64.jar:deTEL/rTEL/tests/resources/binaries/fragpipe/tools/javacpp-presets-platform-1.5.6-bin/openblas.jar",
-                "ptmshepherd": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/ptmshepherd-1.2.6.jar"),
-                "ionquant": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/ionquant-1.7.17.jar"),
-                "crystalc": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/original-crystalc-1.4.2.jar"),
-                "batmass-io": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/batmass-io-1.23.6.jar"),
+                "msfragger-dir": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/MSFragger-4.0"),
+                "msfragger-jar": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/MSFragger-4.0/MSFragger-4.0.jar"),
+                "ptmshepherd": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/ptmshepherd-2.0.6.jar"),
+                "ionquant": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/IonQuant-1.10.12/IonQuant-1.10.12.jar"),
+                "crystalc": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/original-crystalc-1.5.2.jar"),
+                "batmass-io": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/batmass-io-1.30.0.jar"),
                 "grppr": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/grppr-0.3.23.jar"),
                 "commons-math3": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/commons-math3-3.6.1.jar"),
-                "smile-core": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/smile-core-2.6.0.jar"),
-                "smile-math": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/smile-math-2.6.0.jar"),
-                "antlr4-runtime": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/lib/antlr4-runtime-4.7.2.jar")
+                "hipparchus-core": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/hipparchus-1.8/hipparchus-core-1.8.jar"),
+                "hipparchus-stat": PosixPath("deTEL/rTEL/tests/resources/binaries/fragpipe/tools/hipparchus-1.8/hipparchus-stat-1.8.jar")
             },
         ),
     ],
