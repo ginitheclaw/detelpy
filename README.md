@@ -276,20 +276,20 @@ drwxr-xr-x@ speclib
 We have successfully tested rTEL internally with the following software versions on a Debian 10 operating system
 and Windows 10:
 
-| Software                                                  | Version                                         |
-|-----------------------------------------------------------|-------------------------------------------------|
-| Python                                                    | 3.8+ specifically 3.8 & 3.11                    |
-| Java OpenJDK                                              | 11.0.21 2023-10-17                              |
-| Java Oracle                                               | 8, 9                                            |
-| [FragPipe](https://fragpipe.nesvilab.org/)                | 17.0, 17.1, 18.0, 20.0, 21.1                    |
-| [MSFragger](https://msfragger.nesvilab.org/)              | 3.4, 3.5, 4.0                                   |
-| [Philosopher](https://philosopher.nesvilab.org/)          | 4.1.0, 4.2.1, 4.2.2, 4.3.0, 4.4.0, 5.0.0, 5.1.0 |
-| [IonQuant](https://github.com/Nesvilab/IonQuant)          | 1.7.16, 1.7.17, 1.8.0, 1.9.8, 1.10.12           |
-| [Crystal-C](https://github.com/Nesvilab/Crystal-C)        | 1.4.2, 1.5.2                                    |
-| [PTM-Shepherd](https://github.com/Nesvilab/PTM-Shepherd)  | 1.2.6, 2.0.6                                    |
-| batmass-io                                                | 1.23.6, 1.30.0                                  |
-| grppr                                                     | 0.3.23                                          |
-| commons-math3                                             | 3.6.1                                           |
+| Software                                                  | Version                                  |
+|-----------------------------------------------------------|------------------------------------------|
+| Python                                                    | 3.8+ specifically 3.8 & 3.11             |
+| Java OpenJDK                                              | 11.0.21 2023-10-17                       |
+| Java Oracle                                               | 8, 9                                     |
+| [FragPipe](https://fragpipe.nesvilab.org/)                | 17.0, 17.1, 18.0, 20.0                   |
+| [MSFragger](https://msfragger.nesvilab.org/)              | 3.4, 3.5                                 |
+| [Philosopher](https://philosopher.nesvilab.org/)          | 4.1.0, 4.2.1, 4.2.2, 4.3.0, 4.4.0, 5.0.0 |
+| [IonQuant](https://github.com/Nesvilab/IonQuant)          | 1.7.16, 1.7.17, 1.8.0, 1.9.8             |
+| [Crystal-C](https://github.com/Nesvilab/Crystal-C)        | 1.4.2, 1.5.2                             |
+| [PTM-Shepherd](https://github.com/Nesvilab/PTM-Shepherd)  | 1.2.6, 2.0.6                             |
+| batmass-io                                                | 1.23.6, 1.30.0                           |
+| grppr                                                     | 0.3.23                                   |
+| commons-math3                                             | 3.6.1                                    |
 
 Combinations of Philosopher and IonQuant versions which are compatible:
 
