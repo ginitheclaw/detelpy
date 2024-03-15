@@ -198,13 +198,13 @@ md5sum -c 20240311_detelpy_example_data.zip.md5
 # Must return *20240311_detelpy_example_data.zip: OK*
 # If not - try downloading the file again as it may be a corrupted copy.
 
-unzip 20240307_detelpy_example_data.zip
+unzip 20240311_detelpy_example_data.zip
 
 # To run rTEL/eTEL/mTEL with GUI
 python -m deTEL
 
 # To run rTEL from command line (CLI: command line interface)
-export PATH="$PATH:<fragpipe-install-dir>/bin"
+export PATH="$PATH:<absolute-path-to-fragpipe-install-dir>/bin"
 python -m deTEL rTEL example_data/fasta/K12_MG1655_aa_decoys_contam.fasta example_data/PXD011051 -p rtel_output
 
 # To run eTEL from command line without the report generation step
@@ -214,7 +214,6 @@ python -m deTEL eTEL -f example_data/fasta/K12_MG1655_cds.fasta -psm example_dat
 python -m deTEL eTEL --generate-report -f example_data/fasta/K12_MG1655_cds.fasta -psm example_data/PXD011051/rtel_output_fragpipe_v21_1/psm.tsv -s example_data/PXD011051/rtel_output_fragpipe_v21_1 -o example_data/PXD011051/etel_output -p PXD011051
 
 # To run mTEL from command line
-export USE_CLI=True
 python -m deTEL mTEL -f example_data/PXD011051/etel_output -r example_data/tRNA_count/ecoli_tRNA_count.csv -o example_data/PXD011051/mtel_output -s 250 -p 100 -c 4.2e-17 -t 10 -b 100 -nb -1 -a n
 ```
 
@@ -356,7 +355,7 @@ python -m deTEL rTEL example_data/fasta/K12_MG1655_aa_decoys_contam.fasta exampl
 ```
 
 # empirical Translation Error Landscape: eTEL 
-![empirical Translation Error Landscape (eTEL)](img/eTEL.png)
+![empirical Translation Error Landscape (eTEL)](https://git.mpi-cbg.de/tothpetroczylab/detelpy/-/raw/hotfix_post_release_0_1_11/img/eTEL.png)
 eTEL detects the empirical translation error landscape by first performing an open search using MSFragger [(see: Perform open search)](#perform-open-search-with-fragger_open_search).
 The second step is to extract translation errors using custom pythons scripts packaged [(see: detect_substitutions)](#detect_substitutions).
 The output of eTEL can directly be used to fit the mTEL model [(see: multinomial Translation Error Landscape: mTEL)](#multinomial-translation-error-landscape-mtel).
@@ -394,7 +393,7 @@ python -m deTEL eTEL --generate-report -f project/fasta/s228c_orf_cds.fasta -psm
 ```
 
 # multinomial Translation Error Landscape: mTEL
-![<multinomial Translation Error Landscape (mTEL)](img/mTEL.png)
+![<multinomial Translation Error Landscape (mTEL)](https://git.mpi-cbg.de/tothpetroczylab/detelpy/-/raw/hotfix_post_release_0_1_11/img/mTEL.png)
 mTEL uses observed translation errors to estimate a multinomial translation error landscape.
 mTEL is based on the competition of tRNAs and estimates affinity parameters between codon/anticodon pairs.
 
@@ -470,7 +469,7 @@ Download FragPipe, MSFragger, Philosopher and IonQuant into a sub-directory call
 line 66 of the Dockerfile, which copies the binaries into the container.
 
 ```shell
-ln 64: COPY binaries/fragpipe_v20 /fragpipe
+ln 64: COPY binaries/fragpipe_v21 /fragpipe
 ```
 
 ```shell

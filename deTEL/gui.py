@@ -306,7 +306,7 @@ class GUIRunner(object):
             required=False,
             type=str,
             metavar="DIR",
-            help="Folder, which contains the configuration files for MSFragger, Crystal-C and Shepherd "
+            help="Absolute path to the folder, which contains the configuration files for MSFragger, Crystal-C and Shepherd "
             "(open_search_params, crystal-c.params and shepherd.config).",
             widget="DirChooser",
             gooey_options=item_default,
@@ -317,7 +317,7 @@ class GUIRunner(object):
             required=False,
             type=str,
             metavar="DIR",
-            help="Folder containing the FragPipe binary.",
+            help="Absolute path to the folder containing the FragPipe binary.",
             widget="DirChooser",
             gooey_options=item_default,
         )

@@ -33,6 +33,7 @@ from deTEL.eTEL.workflow.utils import (
     list_raw_files,
     list_tsv_files,
 )
+from deTEL.utils import is_valid_file, prep_folder
 
 ABSOLUTE_SCRIPT_PATH = Path(os.path.dirname(os.path.realpath(__file__)))
 
@@ -177,20 +178,6 @@ def mark_substitutions(peptide_df, mass_diff_dict, tolerance):
 
 def peptide_in_proteome(peptide, proteome):
     return any([id for id, seq in proteome.items() if peptide in str(seq.seq)])
-
-
-def is_valid_file(p, arg):
-    if not os.path.exists(arg):
-        p.error("The file %s does not exist!" % arg)
-    else:
-        return arg
-
-
-def prep_folder(arg):
-    if not os.path.exists(arg):
-        os.mkdir(arg)
-
-    return arg
 
 
 def prepare(psm, dm_mass_tol, decoy, cds_names):

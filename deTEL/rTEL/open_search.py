@@ -18,6 +18,7 @@ from Bio import SeqIO
 
 from deTEL.exceptions import WrongSequenceTypeError
 from deTEL.rTEL import SequenceType
+from deTEL.utils import is_valid_file
 
 EXITING_MSG = "Exiting program now."
 
@@ -44,6 +45,7 @@ def parse_args(args):
     parser.add_argument(
         dest="fasta",
         nargs="?",
+        type=lambda x: is_valid_file(parser, x),
         help="Search database as codon fasta file",
     )
     parser.add_argument(
@@ -85,7 +87,7 @@ def parse_args(args):
         "-cd",
         "--config_dir",
         required=False,
-        help="Folder, which contains the configuration files for MSFragger, Crystal-C and Shepherd "
+        help="Absolute path to the folder, which contains the configuration files for MSFragger, Crystal-C and Shepherd "
         "(open_search_params, crystal-c.params and shepherd.config).",
         type=str,
     )
@@ -93,7 +95,7 @@ def parse_args(args):
         "-fp",
         "--fragpipe_bin_dir",
         required=False,
-        help="Folder containing the FragPipe binary.",
+        help="Absolute path to the folder containing the FragPipe binary.",
         type=str,
     )
     parser.add_argument(
@@ -124,7 +126,7 @@ def check_args_logic(args, parser):
         )
 
 
-def determine_sequence_type(fasta_input_file: str) -> SequenceType:
+def determine_sequence_type(fasta_input_file: Path) -> SequenceType:
     """
     Approach: Iterate over all sequence entries of the FASTA file. Convert each sequence record string into a
     set of unique letters. If this set is below a certain threshold, then all sequences are classified
@@ -176,6 +178,10 @@ class OpenSearchRunner(object):
         formatter = logging.Formatter("%(asctime)s:%(name)s:%(levelname)s: %(message)s")
         file_handler.setFormatter(formatter)
         self.logger.addHandler(file_handler)
+        # take a snapshot of the current working directory (cwd)
+        # due to Philosopher we need to change directory later on in the workflow
+        # we'll use the cwd to build the absolute paths to the input sequence file and RAW file directory
+        self.cwd = Path.cwd()
 
     def run(self, args):
         """Main function."""
@@ -194,10 +200,10 @@ class OpenSearchRunner(object):
             self.create_config_templates(default_config_folder, config_dir)
         else:
             self.logger.info("Running rTEL workflow...")
-            fasta_input_file: str = (
+            fasta_input_file: Path = self.prepare_path(
                 args.fasta
             )  # input sequence database (FASTA formatted)
-            raw_file_location_folder: Path = Path(args.raw_file_location)
+            raw_file_location_folder: Path = self.prepare_path(args.raw_file_location)
             working_directory = copy.copy(raw_file_location_folder)
             num_threads: int = args.num_threads
             output_dir_name: str = args.output_dir_name
@@ -349,7 +355,7 @@ class OpenSearchRunner(object):
     def step_prepare_opensearch_config_file(
         self,
         config_file: Path,
-        fasta_input_file: str,
+        fasta_input_file: Path,
         num_threads: int,
         output_folder=None,
     ) -> None:
@@ -375,7 +381,7 @@ class OpenSearchRunner(object):
     def step_prepare_shepherd_config_file(
         self,
         config_file: Path,
-        fasta_input_file: str,
+        fasta_input_file: Path,
         raw_file_location: Path,
         psm_file_path: Path,
         output_folder=None,
@@ -406,7 +412,7 @@ class OpenSearchRunner(object):
     def step_prepare_crystalc_config_file(
         self,
         config_file: Path,
-        fasta_input_file: str,
+        fasta_input_file: Path,
         num_threads: int,
         raw_file_location: Path,
         output_location: Path,
@@ -623,7 +629,9 @@ class OpenSearchRunner(object):
                 "-XX:ConcGCThreads=5",
                 "-XX:InitiatingHeapOccupancyPercent=70",
                 "-cp",
-                CLASSPATH_SEPARATOR.join([f"{batmass_io_jar}", f"{grppr_jar}", f"{crystalc_jar}"]),
+                CLASSPATH_SEPARATOR.join(
+                    [f"{batmass_io_jar}", f"{grppr_jar}", f"{crystalc_jar}"]
+                ),
                 "crystalc.Run",
                 f"{config_file_path}",
                 f"{pep_xml_file}",
@@ -674,7 +682,7 @@ class OpenSearchRunner(object):
         self,
         tool_path: Path,
         input_files: List[Path],
-        fasta_input_file: str,
+        fasta_input_file: Path,
         output_folder=None,
     ):
         """
@@ -730,7 +738,8 @@ class OpenSearchRunner(object):
                 f"{fragpipe_dir}/lib/*",
                 "com.dmtavt.fragpipe.util.RewritePepxml",
                 f"{interact_path}",
-            ] + [f"{item}" for item in uncalibrated_mzml_files]
+            ]
+            + [f"{item}" for item in uncalibrated_mzml_files]
         )
 
     @touch_flag_files(step_name="run-protein-prophet", item=10)
@@ -759,7 +768,7 @@ class OpenSearchRunner(object):
 
     @touch_flag_files(step_name="run-db-annotate", item=11)
     def step_run_db_annotate(
-        self, tool_path: Path, fasta_input_file: str, output_folder=None
+        self, tool_path: Path, fasta_input_file: Path, output_folder=None
     ):
         """
         Command: philosopher database --annotate $database_name --prefix rev_
@@ -908,8 +917,12 @@ class OpenSearchRunner(object):
                     elif "philosopher" in item_name:
                         tools["philosopher"] = item
                     elif "hipparchus" in item_name:
-                        tools["hipparchus-core"] = item / f"{item.name}.jar".replace("-", "-core-")
-                        tools["hipparchus-stat"] = item / f"{item.name}.jar".replace("-", "-stat-")
+                        tools["hipparchus-core"] = item / f"{item.name}.jar".replace(
+                            "-", "-core-"
+                        )
+                        tools["hipparchus-stat"] = item / f"{item.name}.jar".replace(
+                            "-", "-stat-"
+                        )
                     elif "ionquant" in item_name:
                         tools["ionquant"] = item / f"{item.name}.jar"
                     else:
@@ -972,7 +985,7 @@ class OpenSearchRunner(object):
 
     def initial_checks(
         self,
-        fasta_input_file: str,
+        fasta_input_file_path: Path,
         raw_file_location_folder: Path,
         tool_paths: dict,
         config_dir: Path,
@@ -982,13 +995,12 @@ class OpenSearchRunner(object):
         E.g. check the existence of the input database and the RAW file folder and
         the expected tool versions.
 
-        :param fasta_input_file: Database input file, FASTA formatted.
+        :param fasta_input_file_path: Database input file, FASTA formatted.
         :param raw_file_location_folder: Folder containing the RAW files downloaded from PRIDE.
         :param tool_paths: Dictionary holding all fragpipe tool paths.
         :param config_dir: Configuration directory containing config files for various tools.
         """
         self.logger.info("Step: Running initial checks...")
-        fasta_input_file_path = Path(fasta_input_file)
         if not fasta_input_file_path.exists():
             self.logger.error(
                 f"Provided input database file does not exist! Please provide correct path. {EXITING_MSG}"
@@ -1054,8 +1066,15 @@ class OpenSearchRunner(object):
                 "-Xmx3G",
                 f"-Dlibs.thermo.dir={thermo_dir}",
                 "-cp",
-                CLASSPATH_SEPARATOR.join([f"{ptmshepherd_jar}", f"{batmass_io_jar}", f"{commons_math3_jar}",
-                                          f"{hipparchus_core_jar}", f"{hipparchus_stat_jar}"]),
+                CLASSPATH_SEPARATOR.join(
+                    [
+                        f"{ptmshepherd_jar}",
+                        f"{batmass_io_jar}",
+                        f"{commons_math3_jar}",
+                        f"{hipparchus_core_jar}",
+                        f"{hipparchus_stat_jar}",
+                    ]
+                ),
                 "edu.umich.andykong.ptmshepherd.PTMShepherd",
                 f"{config_file_path}",
             ]
@@ -1100,7 +1119,9 @@ class OpenSearchRunner(object):
                 f"this version of IonQuant: {ionquant_jar}. Skipping IonQuant step now."
             )
             return
-        class_path: str = CLASSPATH_SEPARATOR.join(required_jars + [f"{jfreechart_jar}"])
+        class_path: str = CLASSPATH_SEPARATOR.join(
+            required_jars + [f"{jfreechart_jar}"]
+        )
         cmd = [
             "java",
             "-Xms512M",
@@ -1169,6 +1190,12 @@ class OpenSearchRunner(object):
             f"{raw_file_location_folder}",
         ]
         self.run_subprocess(cmd)
+
+    def prepare_path(self, input_path: str):
+        """Turns relative paths into absolute paths using the current working directory"""
+        if not os.path.isabs(input_path):
+            return self.cwd / input_path
+        return Path(input_path)
 
 
 if __name__ == "__main__":

@@ -60,7 +60,7 @@ RUN pip install --no-cache-dir --upgrade pip && \
     pip install https://extras.wxpython.org/wxPython4/extras/linux/gtk3/debian-11/wxPython-4.2.1-cp39-cp39-linux_x86_64.whl && \
     pip install .
 
-COPY --chown=appuser binaries/fragpipe_v20 /fragpipe
+COPY --chown=appuser binaries/fragpipe_v21_1 /fragpipe
 ENV PATH="$PATH:/fragpipe/bin"
 
 RUN mkdir -m 777 $PROJECT_DIR/inputs
