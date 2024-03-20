@@ -190,13 +190,10 @@ Provided output files and folders:
 - **example_data/PXD011051/etel_output/PXD011051_codon_counts.csv:** Codon counts, CSV formatted
 - **example_data/PXD011051/etel_output/report/PXD011051.html:** Visual representation of the analysis results, HTML formatted
 
-Please download the compressed archive and the md5 file from [here](https://doi.org/10.17617/3.N58KMF), unzip it and then continue running detelpy from the terminal.
+Please download the compressed archive from [here](https://doi.org/10.6084/m9.figshare.25434907.v1), unzip it and then continue running detelpy from the terminal.
 
 ```bash
-# Recommended checksum to confirm the download was successful:
-md5sum -c 20240311_detelpy_example_data.zip.md5
-# Must return *20240311_detelpy_example_data.zip: OK*
-# If not - try downloading the file again as it may be a corrupted copy.
+wget -O 20240311_detelpy_example_data.zip https://figshare.com/ndownloader/files/45125131
 
 unzip 20240311_detelpy_example_data.zip
 
