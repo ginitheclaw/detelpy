@@ -158,7 +158,8 @@ def read_substitutions_as_dict(folder: Path, codon_proteome) -> dict:
     substitution = {}
 
     for sf in sub_error_files:
-        pxd_id = list(filter(lambda x: re.search(r"PXD", x), re.split("_|/", sf)))[0]
+        _m = list(filter(lambda x: re.search(r"PXD", x), re.split("_|/", sf)))
+        pxd_id = _m[0] if _m else Path(sf).name.replace("_" + SUBSTITUTION_ERROR_FILE_NAME_SUFFIX, "")
         tmp = pd.read_csv(
             sf,
             sep=",",
@@ -192,7 +193,8 @@ def read_codon_counts_as_dict(folder: Path) -> dict:
     ]
     codon_counts = {}
     for cf in count_files:
-        pxd_id = list(filter(lambda x: re.search(r"PXD", x), re.split("_|/", cf)))[0]
+        _m = list(filter(lambda x: re.search(r"PXD", x), re.split("_|/", cf)))
+        pxd_id = _m[0] if _m else Path(cf).name.replace("_codon_counts.csv", "")
         tmp = pd.read_csv(
             cf,
             sep=",",
