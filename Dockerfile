@@ -5,7 +5,10 @@
 # https://docs.docker.com/engine/reference/builder/
 
 ARG PYTHON_VERSION=3.9.18
-FROM python:${PYTHON_VERSION}-slim-bullseye as base
+FROM python:${PYTHON_VERSION}-slim-bullseye AS base
+
+# Expose the target architecture so RUN steps can branch on it
+ARG TARGETARCH
 
 # Prevents Python from writing pyc files.
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -35,7 +38,9 @@ RUN apt-get update && \
     mono-complete \
     openjdk-11-jdk \
     build-essential \
-    python-dev && \
+    python-dev \
+    libgtk-3-dev \
+    libglib2.0-dev && \
     rm -rf /var/lib/apt/lists/* && \
     apt-get -qy autoremove && \
     apt-get clean
@@ -55,12 +60,16 @@ COPY utility $PROJECT_DIR/utility
 # Leverage a bind mount to requirements.txt to avoid having to copy them into
 # into this layer.
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir --upgrade setuptools  && \
+    pip install --no-cache-dir "setuptools<60"  && \
     pip install --no-cache-dir --upgrade pip-tools && \
-    pip install https://extras.wxpython.org/wxPython4/extras/linux/gtk3/debian-11/wxPython-4.2.1-cp39-cp39-linux_x86_64.whl && \
+    if [ "$TARGETARCH" = "linux_x86_64" ]; then \
+        pip install https://extras.wxpython.org/wxPython4/extras/linux/gtk3/debian-11/wxPython-4.2.1-cp39-cp39-linux_x86_64.whl; \
+    elif [ "$TARGETARCH" = "arm64" ]; then \
+        pip install wxPython==4.2.1; \
+    fi && \
     pip install .
 
-COPY --chown=appuser binaries/fragpipe_v21_1 /fragpipe
+COPY --chown=appuser binaries/fragpipe /fragpipe
 ENV PATH="$PATH:/fragpipe/bin"
 
 RUN mkdir -m 777 $PROJECT_DIR/inputs
