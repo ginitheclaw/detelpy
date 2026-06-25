@@ -47,6 +47,8 @@ def run(args):
     global data
 
     files = os.listdir(args.all_files)
+    # Pairing is positional after sorting filenames. If PIRATE allows arbitrary
+    # experiment names, replace this with explicit pairing by parsed dataset ID.
     cc_files = sorted([os.path.join(args.all_files, s) for s in files if 'codon_counts' in s])
     sub_files = sorted([os.path.join(args.all_files, s) for s in files if 'errors' in s])
 

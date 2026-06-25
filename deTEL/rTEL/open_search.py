@@ -233,6 +233,9 @@ class OpenSearchRunner(object):
                 open_search_config_file_path = config_dir_path / "open_search.params"
                 crystalc_config_file_path = config_dir_path / "crystal-c.params"
                 shepherd_config_file_path = config_dir_path / "shepherd.config"
+                # The preparation steps below edit these config files in place.
+                # For reproducible runs, prefer --generate-config into a run-local
+                # config directory rather than pointing at packaged defaults.
                 #
                 self.step_prepare_opensearch_config_file(
                     open_search_config_file_path,
@@ -539,6 +542,8 @@ class OpenSearchRunner(object):
         :return: List of identified file paths - string formatted.
         """
         self.logger.info("Step: Identifying RAW files...")
+        # FragPipe/Thermo RAW matching is currently case-sensitive (.raw only).
+        # Use care if supporting vendor files named .RAW or mixed case.
         result = [
             f"{item}"
             for item in raw_file_location_folder.iterdir()

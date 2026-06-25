@@ -84,6 +84,10 @@ class DataSet:
         subs_per_codon = subs.sum(axis=1)
         # need loop since they are not in the same order, maybe sorting instead?
         for codon in counts.index:
+            # The cognate/correct incorporation count is inferred, not read from
+            # the substitution file: all observed base codons minus detected
+            # substitutions for that codon. Negative values would indicate an
+            # upstream counting/schema problem and are not currently guarded.
             correct_incorporated = counts.at[codon, CsvFileOutputColumnNames.BASE_COUNT] - subs_per_codon.loc[codon]
             subs.at[codon, self.ONE_TO_THREE[self.CODONTABLE[codon]]] = int(correct_incorporated)
 
@@ -111,4 +115,3 @@ class DataSet:
 if __name__ == "__main__":
     data = DataSet(substitution_file='~/repositories/darkproteome/output/cedric/pxd001714_errors.csv',
                    count_file='~/repositories/darkproteome/output/cedric/pxd001714_codon_count.csv')
-

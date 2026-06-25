@@ -59,6 +59,9 @@ def get_mass_substitution_dict():
     """
     output: Dictionary of amino acid (key) mass differences (value)
     """
+    # eTEL deliberately collapses leucine/isoleucine ambiguity below: L/I swaps are
+    # not observable by mass and destinations to I are reported as I/L. Any edit to
+    # these rules must be mirrored in mTEL's DataSet/MTEM I/L handling.
     aa_mass = {
         "G": 57.02147,
         "A": 71.03712,
@@ -181,6 +184,10 @@ def peptide_in_proteome(peptide, proteome):
 
 
 def prepare(psm, dm_mass_tol, decoy, cds_names):
+    # This function encodes the expected Philosopher/MSFragger psm.tsv contract.
+    # It assumes spectrum IDs end like "rawfile.scan.scan.charge" and that a
+    # localized modification is represented by one lowercase AA in
+    # "MSFragger Localization".
     psm = psm.loc[psm["Is Unique"], :].copy()
     psm["is_decoy"] = psm["Protein"].map(lambda p: re.search(decoy, p) is not None)
     psm["is_contaminant"] = psm["Protein"].map(lambda p: p not in cds_names)
@@ -671,6 +678,11 @@ class ETelRunner(object):
             "substitution == False and danger == False and zero_shift_peptide"
         )
         logger.info(f"Identified {base_peptide_df.shape[0]} base peptides.")
+
+        # A substitution is retained only when a zero-shift peptide from the same
+        # protein/raw file spans the modified residue. This anchors each candidate
+        # error to an observed base peptide and provides avg_base_intensity for the
+        # intensity-based error-rate calculation.
 
         def is_in(x, base_df) -> bool:
             return (
